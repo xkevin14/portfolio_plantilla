@@ -1,0 +1,34 @@
+import { useSyncExternalStore, type CSSProperties } from 'react'
+import { services, type Matter } from './content'
+
+/** Valores que cambian en cada fotograma. Fuera de React para no volver a pintar la interfaz. */
+export const live = {
+  /** Escena a la que va la página: parada del recorrido y número dentro de ella. */
+  goal: { stop: 0, scene: 0 },
+  pointer: { x: 0, y: 0 },
+}
+
+export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+type Choices = { matter: Matter; situation: string; papers: string[] }
+let choices: Choices = { matter: 'vivienda', situation: '', papers: [] }
+const listeners = new Set<() => void>()
+
+export const getChoices = () => choices
+export function choose(next: Partial<Choices>) {
+  choices = { ...choices, ...next }
+  listeners.forEach((l) => l())
+}
+/** Cambiar de asunto vacía los papeles marcados, que son distintos en cada uno. */
+export const chooseMatter = (matter: Matter, situation = '') =>
+  choose({ matter, situation, papers: matter === choices.matter ? choices.papers : [] })
+
+export const useChoices = () =>
+  useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), getChoices)
+
+/** Color de la carpeta de una materia y el del texto que va encima. */
+export const folderStyle = (id: Matter) =>
+  ({ '--folder': serviceOf(id).color, '--on': id === 'contratos' ? 'var(--ink)' : 'var(--paper)' }) as CSSProperties
+
+export const serviceOf = (id: Matter) => services.find((s) => s.id === id)!
+

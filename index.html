@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Carlos Alfredo Arismendi | Abogado</title>
+    <meta name="description" content="Sitio de demostración de un abogado ficticio: derecho inmobiliario, contractual, laboral y de familia y sucesiones." />
+    <meta name="theme-color" content="#06110e" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="/person/inicio.webp" media="(orientation: landscape)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/person/inicio-movil.webp" media="(orientation: portrait)" fetchpriority="high" />
+    <link rel="preload" as="fetch" href="/models/parts.glb" crossorigin />
+    <style>
+      /* La entrada no espera al programa ni a la escena 3D: él camina desde aquí y la escena retoma el mismo video en marcha.
+         Las medidas repiten el encuadre de src/scene/Portrait.tsx. Unidad: el alto de la pantalla. */
+      html { background: #06110e; }
+      body { margin: 0; }
+      #entrada { position: absolute; inset: 0 0 auto; height: 100lvh; overflow: hidden; }
+      #entrada img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 67% 50%; }
+      #entrada div { position: absolute; overflow: hidden; left: calc(67% - 114.065lvh); top: 2.736lvh; width: 171.785lvh; height: 96.629lvh; }
+      /* A la derecha de la imagen, el video lleva la silueta que usa la escena: aquí queda fuera del recorte. */
+      #entrada video { display: block; width: 128.125%; height: 100%; object-fit: fill; }
+      #entrada.lista { opacity: 0; visibility: hidden; transition: opacity 0.2s 0.4s, visibility 0s 0.6s; }
+      @media (orientation: portrait) {
+        #entrada img { object-position: 50% 50%; }
+        #entrada div { left: calc(50% - 79.58lvh); top: 2.781lvh; width: 119.85lvh; height: 67.416lvh; }
+        #entrada div::after { content: ''; position: absolute; inset: 84% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / 0.09) 37%, rgb(0 0 0 / 0.27) 69%, rgb(0 0 0 / 0.54)); }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="entrada" aria-hidden="true"><picture><source media="(orientation: portrait)" srcset="/person/inicio-movil.webp" /><img src="/person/inicio.webp" alt="" /></picture></div>
+    <script>
+      ;(() => {
+        const entrada = document.getElementById('entrada')
+        // Un enlace directo a otra sección no pasa por la portada.
+        const elsewhere = location.hash && location.hash !== '#inicio'
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const film = (window.film = document.createElement('video'))
+          // Los teléfonos reciben una copia más liviana. En computadoras va primero AV1, que descomprime el procesador:
+          // el H.264 lo descomprime el chip gráfico y, junto con la escena 3D, el video se congela a medio paso.
+          const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 760
+          const av1 = film.canPlayType('video/mp4; codecs="av01.0.09M.08"') !== ''
+          film.muted = film.playsInline = true
+          film.preload = 'auto'
+          film.src = '/person/' + (phone ? 'abogado-movil' : av1 ? 'abogado-av1' : 'abogado') + '.mp4'
+          if (!elsewhere) {
+            entrada.appendChild(document.createElement('div')).append(film)
+            film.play().catch(() => {})
+          }
+        }
+        if (elsewhere) entrada.remove()
+      })()
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
