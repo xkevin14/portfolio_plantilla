@@ -2,7 +2,6 @@
 
 Sitio 3D de demostración para una oficina de abogados. El abogado, en video, camina hacia la cámara en un pórtico iluminado, una esfera de signos legales cruza por detrás de él y, al detenerse, cruza los brazos. 420 piezas forman una balanza dentro de la esfera y, con cada gesto de scroll, se arman solas en una casa, un contrato, un maletín, una llave, una columna de tribunal y los pasos del proceso.
 
-**Proyecto conceptual.** El abogado, su foto, su video y sus casos son ficticios. Los textos no son asesoramiento legal.
 
 Los textos presentan al abogado con tono formal y de usted; los años de ejercicio y la trayectoria son datos de muestra. La imagen es un tribunal de noche hecho de luz, paneles de cristal oscuro y una materia por color. Ese color se repite en el servicio, la lista de consultas y el menú del teléfono.
 
@@ -54,6 +53,7 @@ Los textos están en español neutro. Conviene ajustar los términos legales al 
 React, TypeScript, Three.js (React Three Fiber), GSAP para los titulares y los pasos, Motion para los botones, las pestañas, los títulos que cambian, los menús y los formularios, y Blender para los modelos.
 
 Respeta "reducir movimiento", baja la resolución en equipos lentos y muestra imágenes y texto si no hay 3D.
+
 
 Tipografías Marcellus y Hanken Grotesk, licencia OFL (`public/OFL.txt`).
 
