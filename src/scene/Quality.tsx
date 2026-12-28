@@ -5,13 +5,14 @@ export type Level = { dpr: number; light: boolean }
 
 /**
  * Niveles de mejor a más liviano. Primero se quita el desenfoque de los cristales y solo después baja la resolución,
- * con un mínimo por debajo del cual las piezas y la esfera se ven pixeladas.
+ * con un mínimo por debajo del cual los objetos y la esfera se ven pixeladas.
  */
 export function levels(phone: boolean): Level[] {
   const own = window.devicePixelRatio
   // En pantallas de computadora de baja densidad se dibuja de más y se reduce: los bordes finos quedan limpios.
-  const sharpest = phone ? Math.min(own, 2.5) : Math.min(Math.max(own, 1.5), 2)
-  const softest = phone ? Math.min(own, 2) : Math.min(own, 1.25)
+  // En un teléfono, de 2.5 a 3 puntos por píxel el ojo no nota la diferencia y la gráfica dibuja casi la mitad más.
+  const sharpest = phone ? Math.min(own, 2.5) : 2
+  const softest = phone ? Math.min(own, 2) : Math.min(Math.max(own, 1.25), 1.5)
   const steps = [...new Set([sharpest, (sharpest + softest) / 2, softest])]
   return [...(phone ? [] : [{ dpr: sharpest, light: false }]), ...steps.map((dpr) => ({ dpr, light: true }))]
 }

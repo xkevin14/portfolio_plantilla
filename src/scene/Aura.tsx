@@ -1,8 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { SCREEN, SECOND_SET } from './formations'
-import { caseAt, ease, journey, mood, PROJECTS_STOP } from './path'
+import { caseAt, ease, journey, mood, PROJECTS_STOP, SCREEN, SECOND_SET } from './path'
 
 /** Centro de la maqueta que se está viendo. */
 export const spotlight = { x: 0, y: 0 }

@@ -26,6 +26,8 @@ function measure() {
     const height = el.offsetHeight
     if (el.dataset.stop) stop = Number(el.dataset.stop)
     const scenes = Number(el.dataset.scenes ?? 1)
+    // Donde la escena cabe entera, el navegador no arrastra nada por su cuenta; en los textos largos, sí.
+    el.style.touchAction = still() || (scenes === 1 && height - view >= 24) ? '' : 'pinch-zoom'
     if (scenes > 1)
       for (let i = 0; i < scenes; i++) {
         const y = Math.round(top + (height / scenes) * i)
@@ -101,12 +103,14 @@ export function startScroll() {
   // Un enlace directo a una sección llega antes de que exista la página.
   if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
 
+  let touched = false
   let lastWheel = 0
   let lastStep = -1e4
   let strength = 0
   const wheel = (e: WheelEvent) => {
     if (e.ctrlKey || still() || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
     if ((e.target as Element).closest?.('dialog, textarea, select, .menu')) return
+    touched = false
     const size = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 33 : 1)
     const now = e.timeStamp
     const quiet = now - lastWheel > 140
@@ -138,25 +142,82 @@ export function startScroll() {
     const to = next(direction, e.key.startsWith('Arrow') ? 60 : window.innerHeight * 0.85)
     if (to === null) return
     e.preventDefault()
+    touched = false
     if (!e.repeat) glideTo(to)
   }
 
-  // Si la página queda a medio camino (barra lateral, foco), termina en la escena más cercana.
-  const settle = () => {
-    if (glide || still() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
-    const y = window.scrollY
-    if (rests.some((r) => y >= r.from - 2 && y <= r.to + 2)) return
-    const edges = rests.flatMap((r) => [r.from, r.to])
-    glideTo(edges.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)))
+  // Con el dedo, igual que con la rueda: el gesto decide la escena en cuanto se nota hacia dónde va.
+  // El ajuste automático del navegador (scroll-snap) devolvía la página si el dedo no recorría media pantalla.
+  let touch: { x: number; y: number; mine: boolean | null } | null = null
+  /** Adonde llevó el último gesto: si el navegador se movió además por su cuenta, se vuelve ahí. */
+  let aim: number | null = null
+  const touchstart = (e: TouchEvent) => {
+    touched = true
+    aim = null
+    const native = e.touches.length > 1 || still() || (window.visualViewport?.scale ?? 1) > 1.02 || !!(e.target as Element).closest?.('dialog, textarea, select, .menu')
+    touch = { x: e.touches[0].clientX, y: e.touches[0].clientY, mine: native ? false : null }
+    if (native) glide = null
   }
-  const hold = () => {
-    glide = null
+  const touchmove = (e: TouchEvent) => {
+    if (!touch || touch.mine === false) return
+    if (touch.mine) return void (e.cancelable && e.preventDefault())
+    const [dx, dy] = [touch.x - e.touches[0].clientX, touch.y - e.touches[0].clientY]
+    if (!dy || Math.abs(dx) > Math.abs(dy)) {
+      if (Math.abs(dx) > 12) touch.mine = false
+      return
+    }
+    const to = e.cancelable ? next(Math.sign(dy), 48) : null
+    // Queda texto por leer, o no hay más escenas: se mueve el navegador.
+    if (to === null || to === (glide?.to ?? window.scrollY)) {
+      touch.mine = false
+      aim = glide = null
+      return
+    }
+    e.preventDefault()
+    if (Math.abs(dy) < 10) return
+    touch.mine = true
+    aim = to
+    glideTo(to)
+  }
+  const touchend = (e: TouchEvent) => {
+    if (e.touches.length) return
+    touch = null
+    rest()
+  }
+
+  // Si la página queda a medio camino (barra lateral, foco, inercia de un texto largo), termina en una escena.
+  const settle = () => {
+    if (glide || touch || still() || document.activeElement?.matches('input, textarea, select')) return
+    const y = window.scrollY
+    if (touched && aim !== null && Math.abs(aim - y) > 2) return glideTo(aim)
+    if (rests.some((r) => y >= r.from - 2 && y <= r.to + 2)) return
+    // Con el dedo pesa más el lado hacia el que iba: nunca se deshace un gesto claro.
+    const lean = touched ? window.innerHeight * 0.7 : 0
+    const cost = (edge: number) => Math.abs(edge - y) - (Math.sign(edge - y) === heading ? lean : 0)
+    glideTo(rests.flatMap((r) => [r.from, r.to]).reduce((a, b) => (cost(b) < cost(a) ? b : a)))
+  }
+  let quiet = 0
+  let heading = 0
+  let before = window.scrollY
+  // No todos los teléfonos avisan de que el scroll terminó: se espera a que deje de moverse.
+  const rest = () => {
+    clearTimeout(quiet)
+    quiet = window.setTimeout(settle, 140)
+  }
+  const drift = () => {
+    if (window.scrollY !== before) heading = Math.sign(window.scrollY - before)
+    before = window.scrollY
+    if (touched && !glide) rest()
   }
 
   window.addEventListener('wheel', wheel, { passive: false })
   window.addEventListener('keydown', key)
   window.addEventListener('scrollend', settle)
-  window.addEventListener('touchstart', hold, { passive: true })
+  window.addEventListener('scroll', drift, { passive: true })
+  window.addEventListener('touchstart', touchstart, { passive: true })
+  window.addEventListener('touchmove', touchmove, { passive: false })
+  window.addEventListener('touchend', touchend)
+  window.addEventListener('touchcancel', touchend)
   return () => {
     measured.disconnect()
     glide = null
@@ -165,6 +226,11 @@ export function startScroll() {
     window.removeEventListener('wheel', wheel)
     window.removeEventListener('keydown', key)
     window.removeEventListener('scrollend', settle)
-    window.removeEventListener('touchstart', hold)
+    clearTimeout(quiet)
+    window.removeEventListener('scroll', drift)
+    window.removeEventListener('touchstart', touchstart)
+    window.removeEventListener('touchmove', touchmove)
+    window.removeEventListener('touchend', touchend)
+    window.removeEventListener('touchcancel', touchend)
   }
 }

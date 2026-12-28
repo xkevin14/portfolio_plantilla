@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "demo": "vite build && vite preview",
+    "modelos": "node scripts/modelos.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
@@ -25,6 +26,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "meshoptimizer": "^1.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

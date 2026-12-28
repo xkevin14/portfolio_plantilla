@@ -5,9 +5,9 @@ import { projects } from '../content'
 import { live, reducedMotion } from '../state'
 import { spotlight } from './Aura'
 import { caseBuilders, type Model } from './cases'
-import { SCREEN } from './formations'
+import { sleepWhenHidden } from './sleep'
 import { Precompile } from './Warmup'
-import { caseAt, coverDistance, ease, journey, PROJECTS_STOP, SPAN } from './path'
+import { caseAt, coverDistance, ease, journey, PROJECTS_STOP, SCREEN, SPAN } from './path'
 
 const at = new THREE.Vector3()
 
@@ -32,7 +32,11 @@ export function Gallery() {
   // De una en una, con un respiro entre medias, para no frenar el video de la entrada.
   useEffect(() => {
     if (models.length === caseBuilders.length) return
-    const id = setTimeout(() => setModels([...models, caseBuilders[models.length]()]), 90)
+    const id = setTimeout(() => {
+      const made = caseBuilders[models.length]()
+      sleepWhenHidden(made.group)
+      setModels([...models, made])
+    }, 90)
     return () => clearTimeout(id)
   }, [models])
   const root = useRef<THREE.Group>(null!)

@@ -1,7 +1,10 @@
 import * as THREE from 'three'
 import { projects, stops } from '../content'
 import { live, reducedMotion } from '../state'
-import { SCREEN, SECOND_SET } from './formations'
+
+/** Distancia entre pantallas y posición del segundo escenario, tras el túnel. */
+export const SCREEN = { width: 8, height: 5, first: -10, gap: 20 }
+export const SECOND_SET = SCREEN.first - SCREEN.gap * 4
 
 export const FOV = 35
 export const SPAN = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))
@@ -18,6 +21,8 @@ export const journey = { stop: 0, project: 0, column: 1 }
 
 /** En pantallas verticales, hueco libre entre los textos: altura en pantalla y alejamiento para caber en él. */
 const slots: Record<number, { y: number; zoom: number; goal: { y: number; zoom: number } }> = {}
+/** Ese mismo hueco en los servicios, en píxeles: arriba, el título; abajo, las pestañas. */
+export const gap = { top: 0, bottom: 0 }
 const LAYOUT: [stops: number[], view: string, above: string | null, below: string][] = [
   [[1, 2, 3, 4], '.services-view', '.title', '.tabs'],
   [[6], '.prepare-view', null, '.title'],
@@ -35,9 +40,10 @@ export function measureSlots(w: number, h: number) {
     const base = box.getBoundingClientRect().top
     const top = above ? (box.querySelector(above)?.getBoundingClientRect().bottom ?? base) - base : header
     const room = end.getBoundingClientRect().top - base - top
+    if (ids[0] === 1) Object.assign(gap, { top, bottom: top + room })
     // La columna es más alta que ancha y deja aire bajo el título y sitio al texto de su base.
-    const [gap, tail] = [14, 78]
-    const goal = ids[0] === CAREER_STOP ? { y: 0.5 - (top + gap + (room - tail) / 2) / h, zoom: Math.max(0.85, (0.82 * w) / Math.max(room - tail, 120)) } : room < 70 ? { y: 1.2, zoom: 1.5 } : { y: 0.5 - (top + room / 2) / h, zoom: Math.max(1.22, (1.02 * w) / room) }
+    const [air, tail] = [14, 78]
+    const goal = ids[0] === CAREER_STOP ? { y: 0.5 - (top + air + (room - tail) / 2) / h, zoom: Math.max(0.85, (0.82 * w) / Math.max(room - tail, 120)) } : room < 70 ? { y: 1.2, zoom: 1.5 } : { y: 0.5 - (top + room / 2) / h, zoom: Math.max(1.22, (1.02 * w) / room) }
     for (const i of ids) {
       if (slots[i]) slots[i].goal = goal
       else slots[i] = { ...goal, goal }

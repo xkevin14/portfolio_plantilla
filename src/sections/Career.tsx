@@ -1,7 +1,7 @@
 import { career, person, stops } from '../content'
 import { TwoTone } from './TwoTone'
 
-/** Trayectoria: las piezas levantan una columna y cada tramo terminado enciende su etapa (`src/scene/Notes.tsx`). */
+/** Trayectoria: la columna se levanta por tramos y cada tramo terminado enciende su etapa (`src/scene/Notes.tsx`). */
 export function Career() {
   return (
     <section id="trayectoria" className="track career" data-stop="7" aria-labelledby="trayectoria-titulo" style={{ '--bg': stops[7].bg, '--accent': stops[7].accent } as React.CSSProperties}>

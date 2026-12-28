@@ -248,7 +248,7 @@ main { position: relative; }
 .pad-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.7rem 1.5rem; padding-top: 1.1rem; font-weight: 560; }
 
 /* Trayectoria: la columna a la derecha, su retrato y el texto a la izquierda */
-.career-view { min-height: 100svh; padding: 6.6rem var(--pad) 2.6rem; display: grid; grid-template-rows: auto 1fr; gap: 2rem; }
+.career-view { overflow-x: clip; min-height: 100svh; padding: 6.6rem var(--pad) 2.6rem; display: grid; grid-template-rows: auto 1fr; gap: 2rem; }
 .career-view .title { font-size: clamp(2.2rem, 5.2vw, 5.6rem); }
 .career-copy { align-self: end; display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 2rem; align-items: end; width: min(52%, 46rem); }
 .career-copy img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: 67% 50%; border-radius: 14px; box-shadow: 0 0 0 1px rgb(229 181 103 / 0.5), 0 0 0 7px rgb(8 24 20 / 0.72), 0 0 0 8px rgb(229 181 103 / 0.22), 0 2.5rem 4rem -1.5rem rgb(0 0 0 / 0.8); }
@@ -407,6 +407,13 @@ main { position: relative; }
   .figure b { font-size: 2.1rem; }
   .project-nav { font-size: 0.9375rem; }
   .notes:not(.stages) { display: none; }
+  /* En vertical no hay sitio a los lados: cada nota sale por encima o por debajo del objeto (`Notes.tsx`). */
+  @media (max-aspect-ratio: 1/1) {
+    .notes:not(.stages) { display: block; }
+    .notes:not(.stages) li::after { content: ''; position: absolute; left: 0; top: -1px; width: var(--len, 0); height: 2px; background: var(--paper); box-shadow: 0 0 3px rgb(0 0 0 / 0.55); transform-origin: 0 50%; transform: rotate(var(--turn, 0)); }
+    .notes:not(.stages) li::before { z-index: 1; }
+    .notes:not(.stages) span { left: 0; right: auto; max-width: none; padding: 0; white-space: nowrap; background: none; font-size: 0.9375rem; text-shadow: 0 0 0.5rem rgb(0 0 0 / 0.75); transform: translate(var(--tx, 0), var(--ty, 0)); }
+  }
   .stages { --reach: 0.7rem; }
   .stages li:nth-child(2), .stages li:nth-child(3) { --reach: calc(0.7rem + 12vw); }
   .stages span { font-size: 1.125rem; }
@@ -438,12 +445,6 @@ main { position: relative; }
   .fees td[data-label]::before { content: attr(data-label) ': '; font-weight: 620; }
   .contact { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding-top: 46svh; align-items: start; }
   .flat .flat-portrait { height: 66%; object-position: 73% 0; }
-}
-/* En pantallas táctiles, cada escena se ajusta sola al soltar el dedo. */
-@media (hover: none) and (pointer: coarse) {
-  :root[data-scenes] { scroll-snap-type: y mandatory; }
-  :root[data-scenes] :is(.hero, .track, .mark, .solid, .contact) { scroll-snap-align: start; scroll-snap-stop: always; }
-  :root[data-scenes] .closing { scroll-snap-align: end; }
 }
 /* Equipos justos: cristal más opaco en lugar de desenfoque, que obliga a repintar en cada cuadro. */
 :root[data-light] { --glass: rgb(10 27 23 / 0.86); }

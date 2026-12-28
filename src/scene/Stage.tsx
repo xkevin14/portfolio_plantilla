@@ -4,15 +4,14 @@ import * as THREE from 'three'
 import { usePlace } from '../scroll'
 import { live } from '../state'
 import { Aura } from './Aura'
+import { Figures } from './Figures'
 import { Gallery } from './Gallery'
 import { Hologram } from './Hologram'
 import { Notes } from './Notes'
-import { Pieces } from './Pieces'
 import { Portrait } from './Portrait'
 import { firstLevel, levels, Quality } from './Quality'
 import { Warmup } from './Warmup'
-import { SCREEN, SECOND_SET } from './formations'
-import { advance, caseAt, ease, FOV, journey, measureSlots, mixMood, mood, moveSphere, placeCamera, PROJECTS_STOP } from './path'
+import { advance, caseAt, ease, FOV, journey, measureSlots, mixMood, mood, moveSphere, placeCamera, PROJECTS_STOP, SCREEN, SECOND_SET } from './path'
 
 /** Cierto mientras una sección de fondo sólido tapa la pantalla entera. */
 function useCovered() {
@@ -71,10 +70,10 @@ function Director() {
     key.current.position.set(3.5, 5.5, focus + 5)
     key.current.target.position.set(0, 0, focus)
     key.current.target.updateMatrixWorld()
-    // Con la figura quieta la sombra apenas cambia: se rehace uno de cada cuatro cuadros.
+    // Con la figura quieta la sombra apenas cambia: se rehace uno de cada cuatro cuadros. En los casos, que se mueven, uno de cada dos en teléfonos.
     const { shadow } = key.current
     shadow.autoUpdate = false
-    if (inCases || journey.stop !== lastStop.current || frame.current % 4 === 0 || frame.current < 240) shadow.needsUpdate = true
+    if ((inCases && (size.width > size.height || frame.current % 2 === 0)) || (!inCases && journey.stop !== lastStop.current) || frame.current % 4 === 0 || frame.current < 240) shadow.needsUpdate = true
     lastStop.current = journey.stop
     rim.current.color.copy(mood.accent)
     rim.current.position.set(-5, 1.5, focus - 4)
@@ -88,7 +87,7 @@ function Director() {
 
   return (
     <>
-      <directionalLight ref={key} intensity={2.7} color="#ffe6c2" castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0006} shadow-normalBias={0.02}>
+      <directionalLight ref={key} intensity={2.7} color="#ffe6c2" castShadow shadow-mapSize={window.innerWidth < 760 ? [1024, 1024] : [2048, 2048]} shadow-bias={-0.0006} shadow-normalBias={0.02}>
         <orthographicCamera attach="shadow-camera" args={[-4, 4, 4, -4, 0.5, 16]} />
       </directionalLight>
       <directionalLight ref={rim} intensity={3.2} />
@@ -132,7 +131,7 @@ export default function Stage({ onReady, onLost }: { onReady: () => void; onLost
 
   return (
     <Canvas
-      shadows={phone ? false : 'percentage'}
+      shadows="percentage"
       dpr={steps[level].dpr}
       frameloop={awake && !covered ? 'always' : 'never'}
       onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', onLost, { once: true })}
@@ -142,7 +141,7 @@ export default function Stage({ onReady, onLost }: { onReady: () => void; onLost
       {settled && <Quality level={level} best={best} last={steps.length - 1} onChange={setLevel} onGiveUp={onLost} />}
       <Director />
       <Suspense fallback={null}>
-        <Pieces shadows={!phone} />
+        <Figures />
         <Portrait onShow={start} />
         <Hologram />
         <Aura />

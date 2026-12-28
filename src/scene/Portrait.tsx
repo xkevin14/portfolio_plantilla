@@ -171,7 +171,7 @@ export function Portrait({ onShow }: { onShow: () => void }) {
     // Con el fondo opaco no hace falta mezclarlo con lo que tiene detrás.
     room.blending = u.uOpacity.value === 1 ? THREE.NoBlending : THREE.NormalBlending
 
-    // Todo se coloca detrás de la figura de piezas, frente a la cámara en reposo. Unidad: el alto de la pantalla.
+    // Todo se coloca detrás de la balanza, frente a la cámara en reposo. Unidad: el alto de la pantalla.
     const aspect = size.width / size.height
     const tall = aspect < 1
     restPose(0, aspect, t.eye, t.target, live.pointer.x * 0.12 * 0.84, live.pointer.y * 0.07 * 0.84)

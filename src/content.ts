@@ -26,7 +26,7 @@ export const stops = [
   { bg: '#06110e', accent: '#e5b567', glow: '#0f6a56' },
 ] as const
 
-export type Service = { id: Matter; name: string; short: string; color: string; title: [string, string]; text: string; items: string[]; result: string; papers: string[]; notes: { text: string; at: [number, number, number]; left?: boolean; reach?: number }[] }
+export type Service = { id: Matter; name: string; short: string; color: string; title: [string, string]; text: string; items: string[]; result: string; papers: string[]; notes: { text: string; at: [number, number, number]; left?: boolean; reach?: number; /** En vertical: hacia dónde sale el texto, a lo ancho y a lo alto del objeto. */ tall: [number, number] }[] }
 
 export const services: Service[] = [
   {
@@ -39,7 +39,7 @@ export const services: Service[] = [
     items: ['Compraventas y estudio de títulos', 'Arrendamientos, mora y desalojos', 'Propiedad horizontal y linderos'],
     result: 'Situación legal del inmueble, riesgos identificados y acciones recomendadas.',
     papers: ['Escritura o contrato de arrendamiento', 'Comprobantes de pago', 'Comunicaciones con la otra parte', 'Fotografías del inmueble'],
-    notes: [{ text: 'Escritura pública', at: [0.95, 0.62, 0.5] }, { text: 'Contrato de arrendamiento', at: [-0.13, -1.05, 0.95], reach: 10.5 }],
+    notes: [{ text: 'Escritura pública', at: [0.95, 0.62, 0.5], tall: [1.9, 2.35] }, { text: 'Contrato de arrendamiento', at: [-0.13, -1.05, 0.95], tall: [-0.5, -2.2], reach: 10.5 }],
   },
   {
     id: 'contratos',
@@ -51,7 +51,7 @@ export const services: Service[] = [
     items: ['Contratos civiles y comerciales', 'Acuerdos entre socios', 'Incumplimiento e indemnizaciones'],
     result: 'Obligaciones de cada parte, plazos, penalidades y cláusulas por modificar.',
     papers: ['Contrato completo', 'Anexos y presupuestos', 'Correspondencia entre las partes', 'Comprobantes de pago'],
-    notes: [{ text: 'Plazo de vigencia', at: [0.72, 1.12, 0.12] }, { text: 'Cláusula de rescisión', at: [-1.1, -1.28, 0.12], left: true }],
+    notes: [{ text: 'Plazo de vigencia', at: [0.72, 1.12, 0.12], tall: [1.2, 2.4] }, { text: 'Cláusula de rescisión', at: [-1.1, -1.28, 0.12], tall: [-1.2, -2.4], left: true }],
   },
   {
     id: 'trabajo',
@@ -63,7 +63,7 @@ export const services: Service[] = [
     items: ['Despidos y liquidaciones', 'Salarios y horas extraordinarias', 'Contratación y régimen disciplinario'],
     result: 'Cálculo de los importes adeudados y fecha límite para reclamarlos.',
     papers: ['Contrato de trabajo', 'Últimos recibos de sueldo', 'Carta de despido o sanción', 'Registro de horarios'],
-    notes: [{ text: 'Horas extraordinarias', at: [1.3, 0.2, 0.6] }, { text: 'Carta de despido', at: [-1.42, -0.35, 0.6], left: true }],
+    notes: [{ text: 'Horas extraordinarias', at: [1.3, 0.2, 0.6], tall: [1.1, 1.9] }, { text: 'Carta de despido', at: [-1.42, -0.35, 0.6], tall: [-1.1, -1.9], left: true }],
   },
   {
     id: 'herencias',
@@ -75,7 +75,7 @@ export const services: Service[] = [
     items: ['Testamentos y planificación sucesoria', 'Partición de herencias', 'Divorcios y convenios'],
     result: 'Inventario de bienes y deudas, con las alternativas de partición.',
     papers: ['Documentos de identidad', 'Testamento, si existe', 'Relación de bienes', 'Relación de deudas'],
-    notes: [{ text: 'Inventario de bienes', at: [1.5, 0.75, 0.15] }, { text: 'Deudas de la herencia', at: [-1.2, -1.3, 0.15], left: true }],
+    notes: [{ text: 'Inventario de bienes', at: [1.5, 0.75, 0.15], tall: [1.8, 2.3] }, { text: 'Deudas de la herencia', at: [-1.2, -1.3, 0.15], tall: [-1.1, -2.3], left: true }],
   },
 ]
 
