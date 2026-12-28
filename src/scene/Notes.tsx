@@ -8,11 +8,13 @@ import { CAREER_STOP, ease, journey } from './path'
 /** Mueve cada anotación con el punto del objeto que señala. */
 export function Notes() {
   const at = useMemo(() => new THREE.Vector3(), [])
+  const last = useMemo(() => new Map<HTMLElement, number>(), [])
   useFrame(({ camera, size }) => {
     const pin = (id: string, [x, y, z]: [number, number, number], shown: number) => {
       const el = document.getElementById(id)
       if (!el) return
-      el.style.opacity = String(shown)
+      if (last.get(el) !== shown) el.style.opacity = String(shown)
+      last.set(el, shown)
       if (shown === 0) return
       at.set(x, y, z).project(camera)
       el.style.transform = `translate(${((at.x + 1) / 2) * size.width}px, ${((1 - at.y) / 2) * size.height}px)`

@@ -3,7 +3,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import { MotionConfig } from 'motion/react'
-import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { film, rolling } from './film'
 import { startScroll } from './scroll'
 import { reducedMotion } from './state'
@@ -25,9 +25,43 @@ const scene = rolling.then(() => import('./scene/Stage'))
 scene.catch(() => {})
 const Stage = lazy(() => scene)
 
+/** Segundo del video en el que él ya está quieto, con los brazos cruzados. */
+const SETTLED = 6
+const GESTURES = ['wheel', 'touchstart', 'keydown', 'pointerdown', 'scroll'] as const
+
+/**
+ * Montar la escena 3D ocupa la tarjeta gráfica y congela el video: se espera a que él termine de llegar.
+ * Si la persona ya quiere avanzar, o no hay video andando, se monta enseguida.
+ */
+function useStageTime() {
+  const [due, setDue] = useState(() => !film?.isConnected)
+  useEffect(() => {
+    if (due || !film) return
+    const go = () => setDue(true)
+    const look = () => film!.currentTime >= SETTLED && go()
+    const late = setTimeout(go, (SETTLED + 3) * 1000)
+    film.addEventListener('timeupdate', look)
+    film.addEventListener('error', go)
+    for (const name of GESTURES) window.addEventListener(name, go, { passive: true })
+    return () => {
+      clearTimeout(late)
+      film!.removeEventListener('timeupdate', look)
+      film!.removeEventListener('error', go)
+      for (const name of GESTURES) window.removeEventListener(name, go)
+    }
+  }, [due])
+  return due
+}
+
 function supportsWebGL() {
   try {
-    return !!document.createElement('canvas').getContext('webgl2')
+    // Si solo hay dibujo por programa, sin tarjeta gráfica, el 3D iría a tirones: mejor la versión con imágenes.
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+    const info = gl?.getExtension('WEBGL_debug_renderer_info')
+    const drawnBy = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+    // Los teléfonos permiten pocos contextos a la vez: este se devuelve enseguida.
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!gl && !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(drawnBy)
   } catch {
     return false
   }
@@ -61,10 +95,14 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
 
 export default function App() {
   const root = useRef<HTMLDivElement>(null)
-  const [flat, setFlat] = useState(() => !supportsWebGL())
+  const [failed, setFailed] = useState(() => !('WebGL2RenderingContext' in window))
   const [ready, setReady] = useState(false)
+  const due = useStageTime()
+  // La prueba enciende la tarjeta gráfica y también trabaría el video: se hace justo antes de montar la escena.
+  const able = useMemo(() => !due || supportsWebGL(), [due])
+  const flat = failed || !able
   const onReady = useCallback(() => setReady(true), [])
-  const onError = useCallback(() => setFlat(true), [])
+  const onError = useCallback(() => setFailed(true), [])
 
   // La escena ya muestra el video: se retira el de `index.html`.
   useEffect(() => {
@@ -139,13 +177,13 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={root} className={flat ? 'flat' : undefined} data-ready={ready}>
+      <div ref={root} className={flat ? 'flat' : undefined} data-ready={ready} data-entering={due ? undefined : ''}>
         <a className="skip" href="#casos">Saltar a los casos</a>
-        {!flat && (
+        {!flat && due && (
           <div className="stage" aria-hidden="true">
             <SceneBoundary onError={onError}>
               <Suspense fallback={null}>
-                <Stage onReady={onReady} />
+                <Stage onReady={onReady} onLost={onError} />
               </Suspense>
             </SceneBoundary>
           </div>

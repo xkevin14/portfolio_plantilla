@@ -6,7 +6,11 @@ import { Button } from './Button'
 import { Closing } from './Closing'
 
 export function Contact() {
-  const { matter, situation, papers } = useChoices()
+  const choices = useChoices()
+  const { matter, situation, papers } = choices
+  // «Otra consulta» vale hasta que se elige un área, aquí o en otra sección.
+  const [otherSince, setOtherSince] = useState<typeof choices | null>(null)
+  const other = otherSince === choices
   const [draft, setDraft] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const greeting = 'Estimado abogado Arismendi:'
@@ -14,10 +18,10 @@ export function Contact() {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    const have = papers.length ? `\n\nDocumentación disponible: ${papers.map((p) => p[0].toLowerCase() + p.slice(1)).join(', ')}.` : ''
+    const have = papers.length && !other ? `\n\nDocumentación disponible: ${papers.map((p) => p[0].toLowerCase() + p.slice(1)).join(', ')}.` : ''
     setCopied(false)
     setDraft(
-      `${greeting}\n\nMi nombre es ${data.get('nombre')} y solicito una consulta sobre ${serviceOf(matter).name.toLowerCase()}.\n\n${data.get('mensaje')}${have}\n\nCorreo de contacto: ${data.get('correo')}`,
+      `${greeting}\n\nMi nombre es ${data.get('nombre')} y solicito una consulta sobre ${other ? 'otro asunto' : serviceOf(matter).name.toLowerCase()}.\n\n${data.get('mensaje')}${have}\n\nCorreo de contacto: ${data.get('correo')}`,
     )
   }
 
@@ -35,8 +39,9 @@ export function Contact() {
               <p className="hello">{greeting}</p>
               <label>Nombre completo<input name="nombre" autoComplete="name" required /></label>
               <label>Área de consulta
-                <select name="servicio" value={matter} onChange={(e) => chooseMatter(services[e.target.selectedIndex].id)}>
+                <select name="servicio" value={other ? 'otra' : matter} onChange={(e) => (e.target.value === 'otra' ? setOtherSince(choices) : chooseMatter(services[e.target.selectedIndex].id))}>
                   {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  <option value="otra">Otra consulta</option>
                 </select>
               </label>
               <label className="full">Descripción del asunto

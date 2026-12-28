@@ -13,7 +13,6 @@
     "@fontsource-variable/hanken-grotesk": "^6.0.1",
     "@fontsource/marcellus": "^6.0.0",
     "@gsap/react": "^2.1.2",
-    "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "gsap": "^3.15.1",
     "motion": "^15.0.3",

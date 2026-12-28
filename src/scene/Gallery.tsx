@@ -19,8 +19,11 @@ function freeBox(w: number, h: number) {
   const bottom = nav?.offsetHeight ? nav.offsetTop : h
   if (!copy?.offsetHeight) return copy ? { x: 0, y: 0, w, h } : null
   const beside = copy.offsetWidth < w * 0.7
+  // Con los textos debajo, la maqueta empieza donde acaba el rótulo, ya encogido.
+  const title = document.querySelector<HTMLElement>('.cases-title')
+  const roof = beside || !title ? top : title.offsetTop + title.offsetHeight * 0.6
   const left = beside ? copy.offsetLeft + copy.offsetWidth : 0
-  return { x: left, y: top, w: w - left - (beside ? copy.offsetLeft * 0.4 : 0), h: (beside ? bottom : copy.offsetTop) - top }
+  return { x: left, y: roof, w: w - left - (beside ? copy.offsetLeft * 0.4 : 0), h: (beside ? bottom : copy.offsetTop) - roof }
 }
 
 /** Los cuatro casos son maquetas en vivo: se ajustan al hueco que dejan los textos y cuentan su historia al llegar. */
@@ -33,11 +36,13 @@ export function Gallery() {
     return () => clearTimeout(id)
   }, [models])
   const root = useRef<THREE.Group>(null!)
-  const state = useMemo(() => ({ frame: 0, time: 0, told: [0, 0, 0, 0], box: { x: 0, y: 0, w: 1, h: 1 }, goal: null as ReturnType<typeof freeBox> }), [])
+  const state = useMemo(() => ({ seen: false, frame: 0, time: 0, told: [0, 0, 0, 0], box: { x: 0, y: 0, w: 1, h: 1 }, chip: { w: 0, h: 0 }, goal: null as ReturnType<typeof freeBox> }), [])
 
   useFrame(({ size: { width: w, height: h }, camera }, delta) => {
     const visible = journey.stop > 4.3 && journey.stop < 5.7
     root.current.visible = visible
+    if (!visible && !state.seen) return
+    state.seen = visible
     const chip = document.getElementById('cifra')
     if (!visible) {
       if (chip) chip.style.opacity = '0'
@@ -48,6 +53,7 @@ export function Gallery() {
     if (!reducedMotion) state.time += dt
     if (state.frame++ % 8 === 0) {
       const first = !state.goal
+      if (chip) state.chip = { w: chip.offsetWidth, h: chip.offsetHeight }
       state.goal = freeBox(w, h) ?? state.goal ?? (w > h ? { x: w * 0.42, y: 76, w: w * 0.58, h: h - 150 } : { x: 0, y: 64, w, h: h * 0.42 })
       if (first) Object.assign(state.box, state.goal)
     }
@@ -92,7 +98,7 @@ export function Gallery() {
       group.updateWorldMatrix(true, false)
       at.set(...model.label).applyMatrix4(group.matrixWorld).project(camera)
       const [x, y] = [((at.x + 1) / 2) * w, ((1 - at.y) / 2) * h]
-      chip.style.transform = `translate(${Math.min(x, w - chip.offsetWidth - 12)}px, ${Math.max(y, box.y + chip.offsetHeight / 2 + 4)}px) translateY(-50%)`
+      chip.style.transform = `translate(${Math.min(x, w - state.chip.w - 12)}px, ${Math.max(y, box.y + state.chip.h / 2 + 4)}px) translateY(-50%)`
     })
   })
 

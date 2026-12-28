@@ -18,7 +18,16 @@ const MATTE_FROM = 640
 /** Dónde queda él dentro de la imagen: centro, suela y alto, de 0 a 1. */
 const MAN = { x: 0.664, feet: 0.04, height: 0.89 }
 
-const vertexShader = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
+/** La copia recortada solo ocupa el ancho de la silueta: el resto de la pantalla no se vuelve a pintar. */
+const vertexShader = /* glsl */ `
+  uniform vec4 uFrame;
+  uniform float uCut;
+  varying vec2 vUv;
+  void main() {
+    vUv = uCut > 0.5 ? uFrame.xy + vec2((${MATTE_FROM}.0 + uv.x * ${MATTE}.0) / ${PICTURE}.0, uv.y) * uFrame.zw : uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vUv - 0.5, 0.0, 1.0);
+  }
+`
 
 const fragmentShader = /* glsl */ `
   uniform sampler2D uMap;
@@ -42,10 +51,10 @@ const fragmentShader = /* glsl */ `
       a *= texture2D(uMap, vec2((${PICTURE}.0 + m * ${MATTE}.0) / WIDE, q.y)).g;
       if (a < 0.004) discard;
     }
-    vec3 c = pow(texture2D(uMap, vec2(q.x * ${PICTURE}.0 / WIDE, q.y)).rgb, vec3(2.2));
+    vec3 c = texture2D(uMap, vec2(q.x * ${PICTURE}.0 / WIDE, q.y)).rgb;
     // En vertical, el piso se apaga detrás del texto.
-    c *= mix(1.0, smoothstep(-0.06, 0.16, p.y), uFade);
-    gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)) + (grain(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.022, a);
+    if (uFade > 0.5) c *= pow(smoothstep(-0.06, 0.16, p.y), 1.0 / 2.2);
+    gl_FragColor = vec4(c + (grain(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * 0.022, a);
   }
 `
 
@@ -159,6 +168,8 @@ export function Portrait({ onShow }: { onShow: () => void }) {
     u.uTime.value = f.time
     // Hasta que hay imagen, se ve el video de `index.html` (`#entrada`).
     u.uOpacity.value = (u.uMap.value ? 1 : 0) * (1 - leave)
+    // Con el fondo opaco no hace falta mezclarlo con lo que tiene detrás.
+    room.blending = u.uOpacity.value === 1 ? THREE.NoBlending : THREE.NormalBlending
 
     // Todo se coloca detrás de la figura de piezas, frente a la cámara en reposo. Unidad: el alto de la pantalla.
     const aspect = size.width / size.height

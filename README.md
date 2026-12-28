@@ -34,7 +34,7 @@ Los textos están en español neutro. Conviene ajustar los términos legales al 
 
 - **Textos, colores, servicios, situaciones, honorarios y casos:** `src/content.ts`. El texto de "Trayectoria profesional" está en `src/sections/Career.tsx`
 - **Persona de la portada:** `public/person/abogado.mp4`, colocado en `src/scene/Portrait.tsx`. Para cambiarla por otra persona hacen falta un video horizontal nuevo y sus imágenes fijas, en la misma carpeta
-- **Carga:** `index.html` muestra el primer cuadro y pone el video en marcha sin esperar al programa ni al 3D. La escena se prepara aparte (`src/scene/Warmup.tsx`) y retoma ese mismo video en movimiento.
+- **Carga:** `index.html` muestra el primer cuadro y pone el video en marcha sin esperar al programa ni al 3D. La escena espera a que él termine de llegar, o al primer gesto de quien visita (`useStageTime` en `src/App.tsx`), porque prepararla traba el video. Después se prepara aparte (`src/scene/Warmup.tsx`) y retoma ese mismo video en movimiento. Por lo mismo, los botones encienden su relieve al final de la entrada.
 - **Etapas de la trayectoria:** los nombres y sus textos están en `career`, dentro de `src/content.ts`; la columna que las muestra, en `column()` de `src/scene/formations.ts`
 - **Retrato de la trayectoria:** `public/person/escena.webp`
 - **Imagen de la portada sin 3D:** `public/person/portada.webp`
@@ -52,7 +52,7 @@ Los textos están en español neutro. Conviene ajustar los términos legales al 
 
 React, TypeScript, Three.js (React Three Fiber), GSAP para los titulares y los pasos, Motion para los botones, las pestañas, los títulos que cambian, los menús y los formularios, y Blender para los modelos.
 
-Respeta "reducir movimiento", baja la resolución en equipos lentos y muestra imágenes y texto si no hay 3D.
+Respeta "reducir movimiento" y muestra imágenes y texto si el equipo no puede con el 3D. En equipos lentos baja la resolución y quita el desenfoque de los cristales (`src/scene/Quality.tsx`), y el 3D se detiene mientras una sección de fondo sólido lo tapa.
 
 
 Tipografías Marcellus y Hanken Grotesk, licencia OFL (`public/OFL.txt`).

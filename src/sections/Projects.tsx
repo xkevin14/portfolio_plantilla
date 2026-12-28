@@ -1,12 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { projects, stops } from '../content'
 import { growFrom } from '../morph'
 import { goToScene, usePlace } from '../scroll'
+import { reducedMotion } from '../state'
 import { Button, Slider } from './Button'
 import { Rise } from './Rise'
 
 const STOP = 5
+/** Lo que se queda el título en grande la primera vez, en milisegundos. */
+const PRESENT = 1150
 
 export function Projects({ flat }: { flat: boolean }) {
   const root = useRef<HTMLElement>(null)
@@ -16,6 +19,13 @@ export function Projects({ flat }: { flat: boolean }) {
   const inside = stop === STOP
   const current = inside ? scene : stop < STOP ? 0 : 3
   const project = projects[current]
+  // El título se presenta en grande una sola vez; si la persona sigue avanzando, no la hace esperar.
+  const [presented, setPresented] = useState(reducedMotion)
+  useEffect(() => {
+    if (!inside || presented) return
+    const id = setTimeout(() => setPresented(true), scene > 0 ? 0 : PRESENT)
+    return () => clearTimeout(id)
+  }, [inside, presented, scene])
 
   const open = () => {
     dialog.current!.showModal()
@@ -38,7 +48,7 @@ export function Projects({ flat }: { flat: boolean }) {
   if (flat)
     return (
       <section ref={root} id="casos" className="flat-projects" style={{ '--bg': stops[5].bg } as React.CSSProperties}>
-        <h2>Casos de ejemplo</h2>
+        <h2>Casos resueltos</h2>
         {projects.map((p) => (
           <article key={p.id}>
             <img src={`/work/${p.id}.webp`} alt={p.alt} loading="lazy" width={1920} height={1200} />
@@ -50,11 +60,20 @@ export function Projects({ flat }: { flat: boolean }) {
     )
 
   return (
-    <section ref={root} id="casos" className="projects" data-stop="5" data-scenes="4" aria-label="Casos de ejemplo">
+    <section ref={root} id="casos" className="projects" data-stop="5" data-scenes="4" aria-labelledby="casos-titulo">
       <div className="sticky project-view" data-pinned={inside}>
+        <motion.h2 id="casos-titulo" className="cases-title" data-small={presented} initial="hidden" animate={inside ? 'shown' : 'hidden'}>
+          <Rise lines={['Casos', 'resueltos']} />
+          <span className="cases-count" aria-hidden="true">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.b key={current} initial={{ opacity: 0, y: '60%' }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: '-60%' }} transition={{ duration: 0.25 }}>{current + 1}</motion.b>
+            </AnimatePresence>
+            {' '}de {projects.length}
+          </span>
+        </motion.h2>
         <p id="cifra" className="figure" aria-hidden="true"><b /><span>{project.figure.label}</span></p>
         <AnimatePresence mode="wait">
-          {inside && (
+          {inside && presented && (
             <motion.div
               key={project.id}
               className="project-copy"
@@ -63,7 +82,7 @@ export function Projects({ flat }: { flat: boolean }) {
               exit={{ opacity: 0, y: -14, transition: { duration: 0.16 } }}
               variants={{ hidden: { opacity: 0 }, shown: { opacity: 1, transition: { duration: 0.25, delay: 0.12 } } }}
             >
-              <h2><Rise lines={[project.name]} delay={0.14} /></h2>
+              <h3><Rise lines={[project.name]} delay={0.14} /></h3>
               <div ref={card} className="project-card">
                 <p>{project.line}</p>
                 <p className="project-end">{project.end}</p>

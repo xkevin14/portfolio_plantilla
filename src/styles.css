@@ -100,6 +100,14 @@ main { position: relative; }
 /* Solo el borde: el centro se recorta. */
 .glass .button-edge { padding: 1.5px; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 
+.button-surface::after, .button-edge, .metal::before { transition: opacity 0.7s; }
+/* Mientras él entra, los botones van sin relieve: preparar sombras y brillos ocupa la tarjeta gráfica y traba el video. */
+[data-entering] .button :is(.button-surface, .button-word, .button-words), [data-entering] .button :is(.button-surface, .button-face)::before, [data-entering] .metal::before { box-shadow: none; text-shadow: none; }
+[data-entering] .button-surface::after, [data-entering] .button-edge { opacity: 0; box-shadow: none; visibility: hidden; }
+[data-entering] .button-light { display: none; }
+[data-entering] .button-plate { transform: none !important; }
+[data-entering] .glass .button-surface { border: 1px solid rgb(159 245 220 / 0.26); }
+
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1rem; }
 
 /* Cabecera */
@@ -185,7 +193,15 @@ main { position: relative; }
 .project-view::before { content: ''; opacity: 0; transition: opacity 0.4s; position: absolute; inset: 0 0 auto; height: 8rem; background: linear-gradient(rgb(4 14 11 / 0.7), transparent); }
 .project-view[data-pinned='true']::before { opacity: 1; }
 .project-copy { position: absolute; inset: auto auto 6.4rem var(--pad); width: min(40vw, 40rem); color: var(--paper); display: grid; justify-items: start; gap: clamp(1.2rem, 3svh, 2.2rem); }
-.project-copy h2 { font-size: clamp(2.4rem, min(5vw, 9svh), 5.6rem); line-height: 1; }
+.project-copy h3 { font-size: clamp(2.4rem, min(5vw, 9svh), 5.6rem); line-height: 1; letter-spacing: -0.02em; text-wrap: balance; }
+/* Se presenta en grande y se encoge hasta quedar de rótulo */
+.cases-title { --small: 0.42; position: absolute; left: var(--pad); top: 6.6rem; z-index: 1; display: flex; align-items: baseline; gap: 0.24em; white-space: nowrap; font-size: clamp(2.2rem, 5.2vw, 5.6rem); color: var(--paper); pointer-events: none; opacity: 0; transform-origin: 0 0; transition: transform 0.6s cubic-bezier(0.65, 0, 0.2, 1), opacity 0.25s; }
+[data-pinned='true'] > .cases-title { opacity: 1; }
+.cases-title[data-small='true'] { transform: scale(var(--small)); }
+.cases-title .tone, .cases-title .rise-line { --accent: #ffd58a; }
+.cases-count { display: flex; gap: 0.25em; margin-left: 0.35em; font: 560 0.6em 'Hanken Grotesk Variable', sans-serif; letter-spacing: 0; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 0.3s 0.4s; }
+.cases-count b { font-weight: inherit; }
+[data-small='true'] > .cases-count { opacity: 0.85; }
 .project-card { max-width: 25rem; padding: 1.35rem 1.5rem 1.4rem; }
 .project-card .button { margin-top: 1rem; }
 .project-card, .pad-sheet, .contact form, .draft { background: var(--glass); color: var(--paper); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--edge), 0 2rem 5rem -2rem rgb(0 0 0 / 0.7); backdrop-filter: blur(20px) saturate(1.3); }
@@ -384,6 +400,7 @@ main { position: relative; }
   .situations { grid-template-columns: minmax(0, 1fr); }
   .situations a { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; background-size: 0.9rem 100%; padding-right: calc(var(--pad) + 1rem); padding-block: 0.9rem; }
   .situation-matter { color: inherit; padding: 0; font-size: 0.9375rem; }
+  .cases-title { --small: 0.6; top: 4.6rem; font-size: clamp(2.1rem, 10vw, 4rem); }
   .project-copy { inset: auto var(--pad) 5.2rem; width: auto; gap: 1rem; }
   .project-card { max-width: none; }
   .figure { padding: 0.2rem 0.8rem 0.3rem; }
@@ -428,12 +445,17 @@ main { position: relative; }
   :root[data-scenes] :is(.hero, .track, .mark, .solid, .contact) { scroll-snap-align: start; scroll-snap-stop: always; }
   :root[data-scenes] .closing { scroll-snap-align: end; }
 }
+/* Equipos justos: cristal más opaco en lugar de desenfoque, que obliga a repintar en cada cuadro. */
+:root[data-light] { --glass: rgb(10 27 23 / 0.86); }
+:root[data-light] :is([role='tabpanel'], .project-card, .pad-sheet, .contact form, .draft, .closing) { backdrop-filter: none; }
+:root[data-light] [role='tabpanel'] { background: rgb(6 17 14 / 0.9); }
 /* Pantallas bajas: cede el texto secundario antes que el objeto o las pestañas. */
 @media (max-height: 700px) and (min-width: 861px) and (min-aspect-ratio: 1/1) {
   .hero { padding: 5rem var(--pad) 1.4rem; }
   .hero .lead { margin-bottom: 0.8rem; }
   .services-view .title, .process-view .title, .career-view .title { font-size: clamp(2rem, 7.4svh, 3.4rem); }
   .services-view, .process-view, .career-view { padding-top: 5.2rem; }
+  .cases-title { top: 5.2rem; }
   .career-view { padding-bottom: 1.4rem; gap: 1rem; }
   .career-copy { grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); font-size: 1rem; }
   [role='tabpanel'] { padding-block: 1.1rem; }
@@ -449,7 +471,7 @@ main { position: relative; }
 }
 @media (max-width: 860px) and (max-height: 740px), (max-aspect-ratio: 1/1) and (max-height: 740px) {
   .folder-text, .career-copy p + p, .project-end { display: none; }
-  .project-copy h2 { font-size: 2.1rem; }
+  .project-copy h3 { font-size: 2.1rem; }
   .project-card { padding: 0.9rem 1.1rem 1rem; }
   .stairs li:not(:nth-child(3)) p { padding-right: 0; }
   .folder-body { gap: 0.5rem; }

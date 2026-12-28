@@ -1,4 +1,3 @@
-import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -10,9 +9,30 @@ import { Hologram } from './Hologram'
 import { Notes } from './Notes'
 import { Pieces } from './Pieces'
 import { Portrait } from './Portrait'
+import { firstLevel, Quality } from './Quality'
 import { Warmup } from './Warmup'
 import { SCREEN, SECOND_SET } from './formations'
 import { advance, caseAt, ease, FOV, journey, measureSlots, mixMood, mood, moveSphere, placeCamera, PROJECTS_STOP } from './path'
+
+/** Cierto mientras una sección de fondo sólido tapa la pantalla entera. */
+function useCovered() {
+  const [covered, setCovered] = useState(false)
+  useEffect(() => {
+    const solids = [...document.querySelectorAll('.solid')]
+    const look = () => setCovered(solids.some((el) => {
+      const { top, bottom } = el.getBoundingClientRect()
+      return top <= 0 && bottom >= document.documentElement.clientHeight
+    }))
+    look()
+    window.addEventListener('scroll', look, { passive: true })
+    window.addEventListener('resize', look)
+    return () => {
+      window.removeEventListener('scroll', look)
+      window.removeEventListener('resize', look)
+    }
+  }, [])
+  return covered
+}
 
 function Director() {
   const { scene, camera, size } = useThree()
@@ -22,6 +42,7 @@ function Director() {
   const background = useMemo(() => new THREE.Color('#06110e'), [])
   const tone = useRef('')
   const frame = useRef(0)
+  const lastStop = useRef(-1)
 
   useEffect(() => {
     scene.background = background
@@ -29,7 +50,7 @@ function Director() {
   }, [scene, background, fog])
 
   useFrame((_, delta) => {
-    if (size.width < size.height && frame.current++ % 12 === 0) measureSlots(size.width, size.height)
+    if (frame.current++ % 12 === 0 && size.width < size.height) measureSlots(size.width, size.height)
     advance(Math.min(delta, 0.1))
     mixMood()
     moveSphere()
@@ -50,6 +71,11 @@ function Director() {
     key.current.position.set(3.5, 5.5, focus + 5)
     key.current.target.position.set(0, 0, focus)
     key.current.target.updateMatrixWorld()
+    // Con la figura quieta la sombra apenas cambia: se rehace uno de cada cuatro cuadros.
+    const { shadow } = key.current
+    shadow.autoUpdate = false
+    if (inCases || journey.stop !== lastStop.current || frame.current % 4 === 0 || frame.current < 240) shadow.needsUpdate = true
+    lastStop.current = journey.stop
     rim.current.color.copy(mood.accent)
     rim.current.position.set(-5, 1.5, focus - 4)
     rim.current.target.position.set(0, 0, focus)
@@ -71,12 +97,13 @@ function Director() {
   )
 }
 
-export default function Stage({ onReady }: { onReady: () => void }) {
+export default function Stage({ onReady, onLost }: { onReady: () => void; onLost: () => void }) {
   const phone = window.innerWidth < 760
   const sharpest = Math.min(window.devicePixelRatio, phone ? 1.5 : 1.75)
-  // Nunca menos de un punto por píxel: por debajo, él se ve dentado.
-  const softest = Math.min(sharpest, 1)
-  const [dpr, setDpr] = useState(sharpest)
+  // Resoluciones de mayor a menor. Por debajo de un punto por píxel solo si el equipo no puede con más.
+  const [steps] = useState(() => [...new Set([sharpest, Math.min(sharpest, 1.25), Math.min(sharpest, 1), Math.min(sharpest, 0.8)])])
+  const [level, setLevel] = useState(() => firstLevel(steps.length - 1))
+  const covered = useCovered()
   const [awake, setAwake] = useState(false)
   const wake = useCallback(() => setAwake(true), [])
   const [settled, setSettled] = useState(false)
@@ -91,6 +118,9 @@ export default function Stage({ onReady }: { onReady: () => void }) {
     setTimeout(() => setArrived(true), 6500)
   }, [onReady])
 
+  // Los equipos justos también dejan el desenfoque de los cristales, que se recalcula en cada cuadro.
+  useEffect(() => void document.documentElement.toggleAttribute('data-light', phone || level > 0), [phone, level])
+
   useEffect(() => {
     const move = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return
@@ -104,13 +134,13 @@ export default function Stage({ onReady }: { onReady: () => void }) {
   return (
     <Canvas
       shadows={phone ? false : 'percentage'}
-      dpr={dpr}
-      frameloop={awake ? 'always' : 'never'}
+      dpr={steps[level]}
+      frameloop={awake && !covered ? 'always' : 'never'}
+      onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', onLost, { once: true })}
       camera={{ fov: FOV, near: 0.1, far: 90, position: [0, 0, 9] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
-      {/* Baja la resolución en equipos lentos y la sube en los rápidos. */}
-      {settled && <PerformanceMonitor ms={250} iterations={8} flipflops={3} factor={1} onChange={({ factor }) => setDpr(softest + (sharpest - softest) * factor)} />}
+      {settled && <Quality level={level} last={steps.length - 1} onChange={setLevel} onGiveUp={onLost} />}
       <Director />
       <Suspense fallback={null}>
         <Pieces shadows={!phone} />

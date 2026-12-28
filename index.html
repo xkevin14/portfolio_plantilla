@@ -40,10 +40,12 @@
           // Los teléfonos reciben una copia más liviana. En computadoras va primero AV1, que descomprime el procesador:
           // el H.264 lo descomprime el chip gráfico y, junto con la escena 3D, el video se congela a medio paso.
           const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 760
+          // También los equipos modestos: descomprimir el video grande les quita la fluidez.
+          const modest = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4
           const av1 = film.canPlayType('video/mp4; codecs="av01.0.09M.08"') !== ''
           film.muted = film.playsInline = true
           film.preload = 'auto'
-          film.src = '/person/' + (phone ? 'abogado-movil' : av1 ? 'abogado-av1' : 'abogado') + '.mp4'
+          film.src = '/person/' + (phone || modest ? 'abogado-movil' : av1 ? 'abogado-av1' : 'abogado') + '.mp4'
           if (!elsewhere) {
             entrada.appendChild(document.createElement('div')).append(film)
             film.play().catch(() => {})

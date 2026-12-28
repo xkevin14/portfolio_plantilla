@@ -1,5 +1,4 @@
 import { createPortal, invalidate, useThree } from '@react-three/fiber'
-import { Lightformer } from '@react-three/drei'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 
@@ -10,6 +9,15 @@ async function compiled(gl: THREE.WebGLRenderer) {
   const programs = () => (gl.info.programs ?? []) as unknown as { isReady: () => boolean }[]
   for (const end = performance.now() + 6000; performance.now() < end && !programs().every((p) => p.isReady()); ) await pause(16)
 }
+
+type PanelProps = { ring?: boolean; intensity: number; color: string; position: [number, number, number]; scale: number | [number, number, number] }
+/** Panel de luz que se refleja en las piezas. */
+const Panel = ({ ring, intensity, color, position, scale }: PanelProps) => (
+  <mesh position={position} scale={scale} ref={(mesh) => void mesh?.lookAt(0, 0, 0)}>
+    {ring ? <ringGeometry args={[0.25, 0.5, 64]} /> : <planeGeometry />}
+    <meshBasicMaterial toneMapped={false} side={THREE.DoubleSide} color={new THREE.Color(color).multiplyScalar(intensity)} />
+  </mesh>
+)
 
 /**
  * Prepara la escena sin congelar la página, para que el video de la entrada siga corriendo.
@@ -50,10 +58,10 @@ export function Warmup({ onReady }: { onReady: () => void }) {
 
   return createPortal(
     <>
-      <Lightformer form="rect" intensity={2.2} color="#ffe9cc" position={[4, 5, 3]} scale={[5, 3, 1]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={0.9} color="#a9c8d8" position={[-6, 1, 2]} scale={[2, 7, 1]} target={[0, 0, 0]} />
-      <Lightformer form="ring" intensity={1.3} color="#ffffff" position={[0, -5, 3]} scale={3} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={0.5} color="#ffffff" position={[0, 0, -7]} scale={[12, 4, 1]} target={[0, 0, 0]} />
+      <Panel intensity={2.2} color="#ffe9cc" position={[4, 5, 3]} scale={[5, 3, 1]} />
+      <Panel intensity={0.9} color="#a9c8d8" position={[-6, 1, 2]} scale={[2, 7, 1]} />
+      <Panel ring intensity={1.3} color="#ffffff" position={[0, -5, 3]} scale={3} />
+      <Panel intensity={0.5} color="#ffffff" position={[0, 0, -7]} scale={[12, 4, 1]} />
     </>,
     lights,
   )

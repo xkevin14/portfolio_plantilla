@@ -1,7 +1,7 @@
-import { useGLTF } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useLoader } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { serviceOf } from '../state'
 import { getChoices, live, reducedMotion } from '../state'
 import { COUNT, formations, isKnob, matterShapes, SECOND_SET } from './formations'
@@ -14,7 +14,7 @@ const tileIds = Array.from({ length: COUNT }, (_, i) => i).filter((i) => !isKnob
 const knobIds = Array.from({ length: COUNT }, (_, i) => i).filter(isKnob)
 
 export function Pieces({ shadows }: { shadows: boolean }) {
-  const { nodes } = useGLTF('/models/parts.glb') as unknown as { nodes: Record<string, THREE.Mesh> }
+  const { nodes } = useLoader(GLTFLoader, '/models/parts.glb') as unknown as { nodes: Record<string, THREE.Mesh> }
   const tiles = useRef<THREE.InstancedMesh>(null!)
   const knobs = useRef<THREE.InstancedMesh>(null!)
 
@@ -108,19 +108,34 @@ export function Pieces({ shadows }: { shadows: boolean }) {
     const drift = Math.max(ease(Math.abs(journey.stop - PROJECTS_STOP), 0.05, 0.4), ease(Math.abs(journey.project - caseAt() - 0.55), 0.06, 0.3))
     const loose = formations[PROJECTS_STOP].part
 
+    const tone = (F: ReturnType<typeof shape>, i: number, out: THREE.Color) => {
+      out.copy(F.tint[i] === 1 ? mood.accent : F.tint[i] === 2 ? t.dark : t.base)
+      if (F === lab && F.tint[i] === 0) out.lerp(mood.accent, lab.heat[i])
+      return out
+    }
+    // En reposo todas las piezas están en una sola figura: no hay nada que mezclar ni que girar.
+    const rest = f === 0 ? A : f === 1 ? B : null
+    const zRest = f === 0 ? zA : zB
     const write = (mesh: THREE.InstancedMesh, ids: number[]) => {
       ids.forEach((i, slot) => {
         const { delay, dir, axis, phase } = traits[i]
         const away = intro < 1 ? 1 - ease(intro * 1.6 - delay * 0.6) : 0
-        const u = ease(f * 1.55 - delay * 0.55)
-        const arc = Math.sin(u * Math.PI)
-        t.p.fromArray(A.p, i * 3)
-        t.p.z += zA
-        t.p2.fromArray(B.p, i * 3)
-        t.p2.z += zB
-        t.p.lerp(t.p2, u).addScaledVector(dir, arc * (0.9 + delay * 1.5))
-        t.q.fromArray(A.q, i * 4).slerp(t.q2.fromArray(B.q, i * 4), u)
-        t.s.fromArray(A.s, i * 3).lerp(t.s2.fromArray(B.s, i * 3), u)
+        const u = rest ? 0 : ease(f * 1.55 - delay * 0.55)
+        const arc = rest ? 0 : Math.sin(u * Math.PI)
+        if (rest) {
+          t.p.fromArray(rest.p, i * 3)
+          t.p.z += zRest
+          t.q.fromArray(rest.q, i * 4)
+          t.s.fromArray(rest.s, i * 3)
+        } else {
+          t.p.fromArray(A.p, i * 3)
+          t.p.z += zA
+          t.p2.fromArray(B.p, i * 3)
+          t.p2.z += zB
+          t.p.lerp(t.p2, u).addScaledVector(dir, arc * (0.9 + delay * 1.5))
+          t.q.fromArray(A.q, i * 4).slerp(t.q2.fromArray(B.q, i * 4), u)
+          t.s.fromArray(A.s, i * 3).lerp(t.s2.fromArray(B.s, i * 3), u)
+        }
         if (loose[i] && Math.abs(journey.stop - PROJECTS_STOP) < 0.4) t.s.multiplyScalar(drift)
         if (away > 0) {
           t.p.addScaledVector(dir, away * (3 + delay * 5))
@@ -135,12 +150,7 @@ export function Pieces({ shadows }: { shadows: boolean }) {
         t.p.addScaledVector(t.p2, still * (breath + (t.p2.z > 0 ? near : 0)))
         mesh.setMatrixAt(slot, t.m.compose(t.p, t.q, t.s))
 
-        const tone = (F: ReturnType<typeof shape>, out: THREE.Color) => {
-          out.copy(F.tint[i] === 1 ? mood.accent : F.tint[i] === 2 ? t.dark : t.base)
-          if (F === lab && F.tint[i] === 0) out.lerp(mood.accent, lab.heat[i])
-          return out
-        }
-        mesh.setColorAt(slot, tone(A, t.c).lerp(tone(B, t.c2), u))
+        mesh.setColorAt(slot, rest ? tone(rest, i, t.c) : tone(A, i, t.c).lerp(tone(B, i, t.c2), u))
       })
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
@@ -157,4 +167,4 @@ export function Pieces({ shadows }: { shadows: boolean }) {
   )
 }
 
-useGLTF.preload('/models/parts.glb')
+useLoader.preload(GLTFLoader, '/models/parts.glb')
