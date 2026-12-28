@@ -9,7 +9,7 @@ import { Hologram } from './Hologram'
 import { Notes } from './Notes'
 import { Pieces } from './Pieces'
 import { Portrait } from './Portrait'
-import { firstLevel, Quality } from './Quality'
+import { firstLevel, levels, Quality } from './Quality'
 import { Warmup } from './Warmup'
 import { SCREEN, SECOND_SET } from './formations'
 import { advance, caseAt, ease, FOV, journey, measureSlots, mixMood, mood, moveSphere, placeCamera, PROJECTS_STOP } from './path'
@@ -50,7 +50,7 @@ function Director() {
   }, [scene, background, fog])
 
   useFrame((_, delta) => {
-    if (frame.current++ % 12 === 0 && size.width < size.height) measureSlots(size.width, size.height)
+    if (frame.current++ % 12 === 0 && size.width < size.height && Math.abs(journey.stop - PROJECTS_STOP) > 0.4) measureSlots(size.width, size.height)
     advance(Math.min(delta, 0.1))
     mixMood()
     moveSphere()
@@ -88,7 +88,7 @@ function Director() {
 
   return (
     <>
-      <directionalLight ref={key} intensity={2.7} color="#ffe6c2" castShadow shadow-mapSize={[768, 768]} shadow-bias={-0.0006} shadow-normalBias={0.02}>
+      <directionalLight ref={key} intensity={2.7} color="#ffe6c2" castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0006} shadow-normalBias={0.02}>
         <orthographicCamera attach="shadow-camera" args={[-4, 4, 4, -4, 0.5, 16]} />
       </directionalLight>
       <directionalLight ref={rim} intensity={3.2} />
@@ -99,10 +99,9 @@ function Director() {
 
 export default function Stage({ onReady, onLost }: { onReady: () => void; onLost: () => void }) {
   const phone = window.innerWidth < 760
-  const sharpest = Math.min(window.devicePixelRatio, phone ? 1.5 : 1.75)
-  // Resoluciones de mayor a menor. Por debajo de un punto por píxel solo si el equipo no puede con más.
-  const [steps] = useState(() => [...new Set([sharpest, Math.min(sharpest, 1.25), Math.min(sharpest, 1), Math.min(sharpest, 0.8)])])
-  const [level, setLevel] = useState(() => firstLevel(steps.length - 1))
+  const [steps] = useState(() => levels(phone))
+  const [best] = useState(() => firstLevel(phone))
+  const [level, setLevel] = useState(best)
   const covered = useCovered()
   const [awake, setAwake] = useState(false)
   const wake = useCallback(() => setAwake(true), [])
@@ -119,7 +118,7 @@ export default function Stage({ onReady, onLost }: { onReady: () => void; onLost
   }, [onReady])
 
   // Los equipos justos también dejan el desenfoque de los cristales, que se recalcula en cada cuadro.
-  useEffect(() => void document.documentElement.toggleAttribute('data-light', phone || level > 0), [phone, level])
+  useEffect(() => void document.documentElement.toggleAttribute('data-light', steps[level].light), [steps, level])
 
   useEffect(() => {
     const move = (e: PointerEvent) => {
@@ -134,13 +133,13 @@ export default function Stage({ onReady, onLost }: { onReady: () => void; onLost
   return (
     <Canvas
       shadows={phone ? false : 'percentage'}
-      dpr={steps[level]}
+      dpr={steps[level].dpr}
       frameloop={awake && !covered ? 'always' : 'never'}
       onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', onLost, { once: true })}
       camera={{ fov: FOV, near: 0.1, far: 90, position: [0, 0, 9] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
-      {settled && <Quality level={level} last={steps.length - 1} onChange={setLevel} onGiveUp={onLost} />}
+      {settled && <Quality level={level} best={best} last={steps.length - 1} onChange={setLevel} onGiveUp={onLost} />}
       <Director />
       <Suspense fallback={null}>
         <Pieces shadows={!phone} />

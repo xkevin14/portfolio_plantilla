@@ -51,7 +51,7 @@ export function Gallery() {
     }
     const dt = Math.min(delta, 0.05)
     if (!reducedMotion) state.time += dt
-    if (state.frame++ % 8 === 0) {
+    if (state.frame++ % 20 === 0) {
       const first = !state.goal
       if (chip) state.chip = { w: chip.offsetWidth, h: chip.offsetHeight }
       state.goal = freeBox(w, h) ?? state.goal ?? (w > h ? { x: w * 0.42, y: 76, w: w * 0.58, h: h - 150 } : { x: 0, y: 64, w, h: h * 0.42 })

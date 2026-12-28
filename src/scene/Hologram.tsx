@@ -6,6 +6,8 @@ import { ease, journey, mood } from './path'
 
 const RADIUS = 3.15
 const COUNT = 1500
+/** En la portada la esfera se ve pequeña: con el grosor normal, los anillos miden menos de un píxel y salen a trozos. */
+const THICKER = window.innerWidth < 760 ? 0.007 : 0.003
 /** La esfera está escrita: cada punto es un signo de los que llevan los contratos. */
 const SIGNS = ['§', '¶', 'Art.', '1.º', '&', 'Fdo.', '%', '·']
 
@@ -20,7 +22,11 @@ function signs() {
   g.textBaseline = 'middle'
   SIGNS.forEach((s, i) => {
     g.font = `600 ${s.length > 1 ? (s.length > 3 ? 40 : 46) : 78}px 'Hanken Grotesk Variable', sans-serif`
-    if (s === '·') g.fillRect(size * i + 38, 38, 20, 20)
+    if (s === '·') {
+      g.beginPath()
+      g.arc(size * (i + 0.5), size / 2, 11.5, 0, Math.PI * 2)
+      g.fill()
+    }
     else g.fillText(s, size * (i + 0.5), size / 2)
   })
   const map = new THREE.CanvasTexture(c)
@@ -68,7 +74,7 @@ export function Hologram() {
   const group = useRef<THREE.Group>(null!)
   const rings = useRef<THREE.Group>(null!)
   const clock = useRef({ time: 0, grow: reducedMotion ? 1 : 0 })
-  const [geometry, material, line] = useMemo(() => {
+  const [geometry, material, line, extra] = useMemo(() => {
     const at: number[] = [], sign: number[] = [], order: number[] = []
     for (let i = 0; i < COUNT; i++) {
       const y = 1 - (2 * (i + 0.5)) / COUNT
@@ -88,7 +94,12 @@ export function Hologram() {
       uniforms: { uSigns: { value: signs() }, uColor: { value: new THREE.Color() }, uTime: { value: 0 }, uGrow: { value: 0 }, uOpacity: { value: 1 }, uScale: { value: 1 }, uFront: { value: 1 } },
     })
     const line = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
-    return [geometry, material, line]
+    const extra = { value: 0 }
+    line.onBeforeCompile = (shader) => {
+      shader.uniforms.uExtra = extra
+      shader.vertexShader = 'uniform float uExtra;\n' + shader.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * uExtra;')
+    }
+    return [geometry, material, line, extra]
   }, [])
   const mint = useMemo(() => new THREE.Color('#9ff5dc'), [])
 
@@ -110,6 +121,7 @@ export function Hologram() {
     u.uScale.value = (size.height * gl.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)))
     u.uColor.value.copy(mood.accent).lerp(mint, inHero)
     line.color.copy(u.uColor.value)
+    extra.value = THICKER * (0.2 + 0.8 * inHero)
     line.opacity = shown * c.grow * (0.3 + 0.3 * inHero)
     const s = 0.78 + 0.22 * inHero
     group.current.scale.setScalar(s)
@@ -121,8 +133,8 @@ export function Hologram() {
     <group ref={group}>
       <points geometry={geometry} material={material} frustumCulled={false} />
       <group ref={rings}>
-        <mesh material={line}><torusGeometry args={[RADIUS * 1.13, 0.008, 6, 160]} /></mesh>
-        <mesh material={line} rotation={[0.5, 0.35, 0]}><torusGeometry args={[RADIUS * 1.2, 0.005, 6, 160, 4.4]} /></mesh>
+        <mesh material={line}><torusGeometry args={[RADIUS * 1.13, 0.008, 6, 200]} /></mesh>
+        <mesh material={line} rotation={[0.5, 0.35, 0]}><torusGeometry args={[RADIUS * 1.2, 0.006, 6, 200, 4.4]} /></mesh>
       </group>
     </group>
   )

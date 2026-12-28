@@ -37,15 +37,17 @@
         const elsewhere = location.hash && location.hash !== '#inicio'
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
           const film = (window.film = document.createElement('video'))
-          // Los teléfonos reciben una copia más liviana. En computadoras va primero AV1, que descomprime el procesador:
+          // En computadoras va primero AV1, que descomprime el procesador:
           // el H.264 lo descomprime el chip gráfico y, junto con la escena 3D, el video se congela a medio paso.
           const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 760
-          // También los equipos modestos: descomprimir el video grande les quita la fluidez.
-          const modest = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4
+          // Los teléfonos reciben el mismo 1080p en H.264, que su chip descomprime sin esfuerzo.
+          // La copia de 720p queda para equipos modestos y conexiones lentas o con ahorro de datos.
+          const { hardwareConcurrency: cores, deviceMemory: memory, connection: net } = navigator
+          const modest = cores < 4 || (!phone && cores === 4) || memory <= 4 || net?.saveData || (net?.effectiveType && net.effectiveType !== '4g')
           const av1 = film.canPlayType('video/mp4; codecs="av01.0.09M.08"') !== ''
           film.muted = film.playsInline = true
           film.preload = 'auto'
-          film.src = '/person/' + (phone || modest ? 'abogado-movil' : av1 ? 'abogado-av1' : 'abogado') + '.mp4'
+          film.src = '/person/' + (modest ? 'abogado-movil' : av1 && !phone ? 'abogado-av1' : 'abogado') + '.mp4'
           if (!elsewhere) {
             entrada.appendChild(document.createElement('div')).append(film)
             film.play().catch(() => {})

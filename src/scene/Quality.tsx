@@ -1,54 +1,67 @@
-import { useFrame, useThree } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 
-const KEY = 'calidad'
-/** Tiempo de cada medición, en segundos. */
-const WINDOW = 0.75
+export type Level = { dpr: number; light: boolean }
 
-/** Nivel con el que empieza la página: el que ya funcionó en este equipo o uno prudente si es modesto. */
-export function firstLevel(last: number) {
-  try {
-    const saved = sessionStorage.getItem(KEY)
-    if (saved !== null) return Math.min(last, Number(saved))
-  } catch { /* Sin almacenamiento, se vuelve a medir. */ }
-  const { hardwareConcurrency = 8, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number }
-  return hardwareConcurrency <= 4 || deviceMemory <= 4 ? 1 : 0
+/**
+ * Niveles de mejor a más liviano. Primero se quita el desenfoque de los cristales y solo después baja la resolución,
+ * con un mínimo por debajo del cual las piezas y la esfera se ven pixeladas.
+ */
+export function levels(phone: boolean): Level[] {
+  const own = window.devicePixelRatio
+  // En pantallas de computadora de baja densidad se dibuja de más y se reduce: los bordes finos quedan limpios.
+  const sharpest = phone ? Math.min(own, 2.5) : Math.min(Math.max(own, 1.5), 2)
+  const softest = phone ? Math.min(own, 2) : Math.min(own, 1.25)
+  const steps = [...new Set([sharpest, (sharpest + softest) / 2, softest])]
+  return [...(phone ? [] : [{ dpr: sharpest, light: false }]), ...steps.map((dpr) => ({ dpr, light: true }))]
 }
 
-/** Mide la fluidez real y baja un nivel en cuanto el equipo no llega. Después no vuelve a subir: el vaivén también se nota. */
-export function Quality({ level, last, onChange, onGiveUp }: { level: number; last: number; onChange: (level: number) => void; onGiveUp: () => void }) {
-  const clock = useThree((s) => s.clock)
-  const f = useRef({ frames: 0, time: 0, slow: 0, level, before: null as { level: number; fps: number } | null, done: false }).current
+/** Un equipo modesto empieza sin desenfoques, pero con toda la nitidez. */
+export function firstLevel(phone: boolean) {
+  const { hardwareConcurrency = 8, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number }
+  return !phone && (hardwareConcurrency <= 4 || deviceMemory <= 4) ? 1 : 0
+}
+
+/** Tiempo de cada medición, en segundos. */
+const WINDOW = 1
+/** Mediciones buenas seguidas para devolver un nivel. */
+const CALM = 6
+
+/** Mide la fluidez real: baja un nivel si la lentitud se mantiene y lo devuelve una vez si fue pasajera. */
+export function Quality({ level, best, last, onChange, onGiveUp }: { level: number; best: number; last: number; onChange: (level: number) => void; onGiveUp: () => void }) {
+  const f = useRef({ frames: [] as number[], time: 0, slow: 0, good: 0, level, before: null as { level: number; fps: number } | null, raised: false, done: false }).current
 
   useFrame((_, delta) => {
-    if (f.level !== level) Object.assign(f, { level, frames: 0, time: 0, slow: 0 })
+    if (f.level !== level) Object.assign(f, { level, frames: [], time: 0, slow: 0, good: 0 })
     // Un salto largo es una pausa (otra pestaña, una sección sin 3D), no lentitud.
-    if (f.done || delta > 0.4 || !clock.running) return
-    f.frames++
+    if (f.done || delta > 0.4) return
+    f.frames.push(delta)
     f.time += delta
     if (f.time < WINDOW) return
-    const fps = f.frames / f.time
-    f.frames = f.time = 0
-    const change = (next: number) => {
-      try {
-        sessionStorage.setItem(KEY, String(next))
-      } catch { /* Solo se pierde el recuerdo. */ }
-      onChange(next)
-    }
+    // El cuadro central no se deja engañar por un tirón suelto, como el de preparar una maqueta.
+    const fps = 1 / f.frames.sort((a, b) => a - b)[f.frames.length >> 1]
+    f.frames = []
+    f.time = 0
     const { before } = f
     f.before = null
     // Si bajar no sirvió, el límite es del aparato (ahorro de batería a 30 cuadros): se devuelve la nitidez.
     if (before && before.fps > 28 && fps < before.fps * 1.08) {
       f.done = true
-      return change(before.level)
+      return onChange(before.level)
     }
-    f.slow = fps < 48 ? f.slow + 1 : 0
-    // Ni con lo mínimo se mueve: mejor la versión con imágenes, si aún está en la portada y el cambio no le quita el sitio.
-    if (level >= last && f.slow >= 2 && fps < 15 && window.scrollY < window.innerHeight / 2) return onGiveUp()
-    if (level >= last || (f.slow < 2 && fps > 28)) return
-    // Muy lento: baja dos niveles de una vez.
-    f.before = { level, fps }
-    change(Math.min(last, level + (fps < 28 ? 2 : 1)))
+    f.slow = fps < 45 ? f.slow + 1 : 0
+    f.good = fps > 56 ? f.good + 1 : 0
+    if (f.slow >= 3) {
+      if (level < last) {
+        f.before = { level, fps }
+        return onChange(level + 1)
+      }
+      // Ni con lo mínimo se mueve: mejor la versión con imágenes, si aún está en la portada y el cambio no le quita el sitio.
+      if (fps < 15 && window.scrollY < window.innerHeight / 2) onGiveUp()
+    } else if (f.good >= CALM && level > best && !f.raised) {
+      f.raised = true
+      onChange(level - 1)
+    }
   })
   return null
 }

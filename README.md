@@ -52,7 +52,7 @@ Los textos están en español neutro. Conviene ajustar los términos legales al 
 
 React, TypeScript, Three.js (React Three Fiber), GSAP para los titulares y los pasos, Motion para los botones, las pestañas, los títulos que cambian, los menús y los formularios, y Blender para los modelos.
 
-Respeta "reducir movimiento" y muestra imágenes y texto si el equipo no puede con el 3D. En equipos lentos baja la resolución y quita el desenfoque de los cristales (`src/scene/Quality.tsx`), y el 3D se detiene mientras una sección de fondo sólido lo tapa.
+Respeta "reducir movimiento" y muestra imágenes y texto si el equipo no puede con el 3D. En equipos lentos quita el desenfoque de los cristales y, si no basta, baja un poco la resolución, sin pasar de un mínimo nítido (`src/scene/Quality.tsx`), y el 3D se detiene mientras una sección de fondo sólido lo tapa.
 
 
 Tipografías Marcellus y Hanken Grotesk, licencia OFL (`public/OFL.txt`).
