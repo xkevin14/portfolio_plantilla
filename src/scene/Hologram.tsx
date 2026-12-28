@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { arrival } from '../film'
 import { reducedMotion } from '../state'
 import { ease, journey, mood } from './path'
 
@@ -116,7 +117,7 @@ export function Hologram() {
     if (!group.current.visible) return
     const dt = Math.min(delta, 0.1)
     const c = clock.current
-    c.grow = Math.min(1, c.grow + dt / 2.4)
+    if (arrival.phase !== 'wait') c.grow = Math.min(1, c.grow + dt / 2.4)
     if (!reducedMotion) c.time += dt
     const inHero = 1 - ease(stop, 0.2, 0.9)
     const u = material.uniforms

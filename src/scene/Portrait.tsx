@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { film } from '../film'
+import { arrival, film } from '../film'
 import { live, reducedMotion } from '../state'
 import { ease, entrance, FOV, journey, restPose, shots } from './path'
 
@@ -9,8 +9,6 @@ import { ease, entrance, FOV, journey, restPose, shots } from './path'
 const REST = 8
 /** Si el video no arranca en este tiempo, se queda la imagen final. */
 const PATIENCE = 8
-/** Si se traba este tiempo con el video ya descargado, también. */
-const STUCK = 3
 /** Cada cuadro lleva la imagen (1280 px) y, a su derecha, la silueta de él (360 px) para tapar la esfera. */
 const PICTURE = 1280
 const MATTE = 360
@@ -32,7 +30,7 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform sampler2D uMap;
   uniform vec4 uFrame;
-  uniform float uOpacity, uCut, uTime, uFade;
+  uniform float uOpacity, uCut, uTime, uFade, uSlide;
   varying vec2 vUv;
   const float WIDE = ${PICTURE + MATTE}.0;
   float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -44,7 +42,8 @@ const fragmentShader = /* glsl */ `
     float past = max(p.x - 1.0, -p.x);
     if (past > 0.0) q.y = clamp(q.y + 0.25 * past * smoothstep(0.39, 0.33, q.y), 0.002, 0.996);
     q.x = clamp(q.x, 0.001, 0.999);
-    float a = uOpacity;
+    // Al subir con la página, el piso se deshace en el fondo en vez de reflejarlo a él.
+    float a = uOpacity * mix(1.0, smoothstep(-0.3, -0.03, p.y), uSlide);
     if (uCut > 0.5) {
       float m = (p.x * ${PICTURE}.0 - ${MATTE_FROM}.0) / ${MATTE}.0;
       if (m < 0.004 || m > 0.996 || p.y < 0.0 || p.y > 1.0) discard;
@@ -61,14 +60,12 @@ const fragmentShader = /* glsl */ `
 /** El abogado, filmado, camina hacia la cámara, cruza los brazos y se queda esperando. */
 export function Portrait({ onShow }: { onShow: () => void }) {
   const group = useRef<THREE.Group>(null!)
-  const state = useRef({ map: null as THREE.VideoTexture | null, still: null as THREE.Texture | null, asked: false, shown: false, waited: 0, stuck: 0, at: 0, lost: !film, time: 0 })
+  const state = useRef({ map: null as THREE.VideoTexture | null, still: null as THREE.Texture | null, asked: false, shown: false, waited: 0, lost: !film, time: 0 })
 
   useEffect(() => {
     const video = film
     if (!video) return
     const f = state.current
-    video.onerror = () => (f.lost = true)
-    if (video.error) f.lost = true
     // El reposo está hecho para repetirse sin que se note.
     video.onended = () => {
       video.currentTime = REST
@@ -80,7 +77,7 @@ export function Portrait({ onShow }: { onShow: () => void }) {
     return () => {
       f.map?.dispose()
       f.map = null
-      video.onended = video.onerror = null
+      video.onended = null
       video.pause()
     }
   }, [])
@@ -88,7 +85,7 @@ export function Portrait({ onShow }: { onShow: () => void }) {
   const [room, man] = useMemo(() => {
     const shared = {
       uMap: { value: null as THREE.Texture | null }, uFrame: { value: new THREE.Vector4(0, 0, 1, 1) },
-      uOpacity: { value: 1 }, uTime: { value: 0 }, uFade: { value: 0 },
+      uOpacity: { value: 1 }, uTime: { value: 0 }, uFade: { value: 0 }, uSlide: { value: 0 },
     }
     const make = (uCut: number) =>
       new THREE.ShaderMaterial({
@@ -122,13 +119,20 @@ export function Portrait({ onShow }: { onShow: () => void }) {
     const f = state.current
     const u = room.uniforms
     const video = film
-    const leave = ease(journey.stop, 0.05, 0.55)
+    const leave = ease(journey.stop, 0.25, 0.85)
     const gone = leave > 0.99
     const dt = Math.min(delta, 0.12)
     group.current.visible = !gone
 
+    if (arrival.lost) f.lost = true
     const ready = !!video && !f.lost && video.readyState >= 2
-    if (gone) {
+    // En el ensayo, tapado, solo se sube un cuadro a la gráfica: del video se ocupa `film.ts`.
+    const rehearsing = arrival.phase === 'wait'
+    if (rehearsing && ready && f.map) {
+      f.map.needsUpdate = true
+      u.uMap.value = f.map
+    }
+    if (gone && !rehearsing) {
       // Fuera de la portada no se decodifica nada; al volver, él ya está en su sitio.
       if (video && !video.paused) video.pause()
       if (video && video.readyState >= 1 && video.currentTime < REST) video.currentTime = REST
@@ -136,20 +140,15 @@ export function Portrait({ onShow }: { onShow: () => void }) {
       show()
       return
     }
-    if (ready) {
-      // Si el navegador no deja reproducir, se queda la imagen final.
-      if (video.paused && !video.ended && !video.seeking) void video.play().catch((e: DOMException) => { if (e.name === 'NotAllowedError') f.lost = true })
-      // Con la red lenta se espera; solo cuenta si hay video por delante y aun así no avanza.
-      const { buffered, currentTime } = video
-      const ahead = buffered.length ? buffered.end(buffered.length - 1) - currentTime : 0
-      f.stuck = video.paused || video.seeking || currentTime !== f.at || ahead < 0.5 ? 0 : f.stuck + dt
-      f.at = currentTime
-      if (f.stuck > STUCK) f.lost = true
-    }
+    // Si el navegador no deja reproducir, se queda la imagen final. De los atascos se ocupa `film.ts`.
+    if (!rehearsing && video?.src && !f.lost && video.paused && !video.ended && !video.seeking)
+      void video.play().catch((e: DOMException) => { if (e.name === 'NotAllowedError') f.lost = true })
     // La entrada se retira cuando ya hay un cuadro del video dibujado, no antes.
-    if (ready && !f.lost && f.map && f.map.version > 0) {
+    if (rehearsing) {
+      // Nada que enseñar todavía.
+    } else if (ready && !f.lost && f.map && f.map.version > 0) {
       // La esfera lleva su propio reloj: él puede ir ya por la mitad cuando la escena aparece.
-      if (!video.paused) entrance.time += dt
+      if (!video!.paused) entrance.time += dt
       u.uMap.value = f.map
       show()
     } else if (!f.shown || f.lost) {
@@ -169,7 +168,8 @@ export function Portrait({ onShow }: { onShow: () => void }) {
     // Hasta que hay imagen, se ve el video de `index.html` (`#entrada`).
     u.uOpacity.value = (u.uMap.value ? 1 : 0) * (1 - leave)
     // Con el fondo opaco no hace falta mezclarlo con lo que tiene detrás.
-    room.blending = u.uOpacity.value === 1 ? THREE.NoBlending : THREE.NormalBlending
+    u.uSlide.value = ease(journey.stop, 0, 0.08)
+    room.blending = u.uOpacity.value === 1 && !u.uSlide.value ? THREE.NoBlending : THREE.NormalBlending
 
     // Todo se coloca detrás de la balanza, frente a la cámara en reposo. Unidad: el alto de la pantalla.
     const aspect = size.width / size.height
@@ -188,7 +188,8 @@ export function Portrait({ onShow }: { onShow: () => void }) {
     const height = (tall ? 0.6 : 0.86) / MAN.height
     const wide = (height * PICTURE) / 720
     const x = (tall ? 0 : 0.17 * aspect) + 0.5 * w - MAN.x * wide
-    const y = (tall ? -0.175 : -0.455) + 0.5 * h - MAN.feet * height
+    // Sube con la página, a la misma distancia que el scroll.
+    const y = (tall ? -0.175 : -0.455) + 0.5 * h - MAN.feet * height + (reducedMotion ? 0 : journey.stop)
     u.uFrame.value.set(x / w, y / h, wide / w, height / h)
     u.uFade.value = tall ? 1 : 0
   })

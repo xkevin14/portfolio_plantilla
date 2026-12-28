@@ -2,14 +2,16 @@ import { useSyncExternalStore } from 'react'
 import { live } from './state'
 
 /** Tramo de la página donde el scroll descansa: un punto en las escenas 3D, un intervalo en los textos largos. */
-type Rest = { from: number; to: number; stop: number; scene: number }
-export type Place = { stop: number; scene: number }
+type Rest = { from: number; to: number; stop: number; scene: number; el?: HTMLElement }
+/** `heading` es el sentido del último avance: 1 hacia abajo, -1 hacia arriba. */
+export type Place = { stop: number; scene: number; heading: number }
 
-const TIME = 620
+/** Lo bastante largo para ver viajar la página. */
+const TIME = 880
 /** La inercia de un panel táctil sigue llegando después: hasta aquí cuenta como el mismo gesto. */
 const INERTIA = 900
 let rests: Rest[] = [{ from: 0, to: 0, stop: 0, scene: 0 }]
-let place: Place = { stop: 0, scene: 0 }
+let place: Place = { stop: 0, scene: 0, heading: 1 }
 let glide: { from: number; to: number; start: number } | null = null
 const listeners = new Set<() => void>()
 
@@ -31,9 +33,9 @@ function measure() {
     if (scenes > 1)
       for (let i = 0; i < scenes; i++) {
         const y = Math.round(top + (height / scenes) * i)
-        rests.push({ from: y, to: y, stop: stop + (el.dataset.each === 'stop' ? i : 0), scene: i })
+        rests.push({ from: y, to: y, stop: stop + (el.dataset.each === 'stop' ? i : 0), scene: i, el })
       }
-    else rests.push({ from: top, to: Math.max(top, top + height - view), stop, scene: 0 })
+    else rests.push({ from: top, to: Math.max(top, top + height - view), stop, scene: 0, el })
     if (el.dataset.each === 'stop') stop += scenes - 1
   }
   // Un sobrante de pocos píxeles no merece un gesto propio.
@@ -46,13 +48,15 @@ function locate() {
   let here = rests[0]
   for (const r of rests) if (r.from <= y + window.innerHeight * 0.5) here = r
   if (!here || (here.stop === place.stop && here.scene === place.scene)) return
-  place = { stop: here.stop, scene: here.scene }
-  Object.assign(live.goal, place)
+  const heading = Math.sign(here.stop - place.stop || here.scene - place.scene)
+  place = { stop: here.stop, scene: here.scene, heading }
+  live.goal.stop = here.stop
+  live.goal.scene = here.scene
   listeners.forEach((l) => l())
 }
 
 /** Sale con fuerza desde el primer cuadro y frena al llegar: un arranque suave se siente como retraso. */
-const curve = (t: number) => 1 - (1 - t) ** 3.4
+const curve = (t: number) => 1 - (1 - t) ** 2.7
 
 function tick(now: number) {
   if (!glide) return
@@ -67,6 +71,37 @@ function glideTo(y: number) {
   glide = { from: window.scrollY, to: y, start: performance.now() }
   locate()
   if (idle) requestAnimationFrame(tick)
+}
+
+/** Lo que se desliza dentro de una sección fija, donde el scroll por sí solo no mueve nada. */
+const SLIDES = '.services-view > .title, .folder-body, .project-copy'
+
+/** La página, los textos y la escena 3D siguen al dedo `px` píxeles, de un descanso hacia el siguiente. */
+function drag(from: Rest, to: Rest, base: number, px: number) {
+  const share = Math.abs(px) / window.innerHeight
+  window.scrollTo(0, base + px)
+  live.pull.on = true
+  live.pull.stop = (to.stop - from.stop) * share
+  live.pull.project = to.stop === from.stop ? (to.scene - from.scene) * share * 0.45 : 0
+  if (from.el !== to.el) return
+  from.el?.querySelectorAll<HTMLElement>(SLIDES).forEach((s) => {
+    s.style.transition = 'none'
+    s.style.translate = `0 ${-px}px`
+    // Los titulares se apagan antes de cruzarse con la cabecera.
+    if (!s.matches('.folder-body')) s.style.filter = `opacity(${Math.max(0, 1 - Math.abs(px) / (window.innerHeight * 0.14))})`
+  })
+}
+
+/** Suelta lo arrastrado. Si la escena cambia, los textos que salen siguen desde donde los dejó el dedo. */
+function letGo(from: Rest, back: boolean) {
+  Object.assign(live.pull, { on: false, stop: 0, project: 0 })
+  const slides = [...(from.el?.querySelectorAll<HTMLElement>(SLIDES) ?? [])]
+  const clear = () => slides.forEach((s) => {
+    s.style.transition = 'translate 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.25s'
+    s.style.translate = s.style.filter = ''
+  })
+  if (back) clear()
+  else setTimeout(clear, 700)
 }
 
 /** Lleva a una escena de una sección, por ejemplo desde las pestañas o el plano. */
@@ -91,6 +126,14 @@ function next(direction: number, amount: number) {
   }
   if (direction > 0) return rests.find((r) => r.from > y + 2)?.from ?? y
   return rests.findLast((r) => r.to < y - 2)?.to ?? y
+}
+
+/** Avanza lo mismo que un gesto: a la escena siguiente o, si queda texto por leer, casi una pantalla más. */
+export function goOn() {
+  const amount = window.innerHeight * 0.8
+  const to = next(1, amount)
+  if (to !== null && to > window.scrollY + 2 && !still()) return glideTo(to)
+  window.scrollTo({ top: to !== null && to > window.scrollY + 2 ? to : window.scrollY + amount, behavior: still() ? 'auto' : 'smooth' })
 }
 
 /** Un gesto, una escena. En los textos largos el scroll es el normal del navegador. */
@@ -148,7 +191,8 @@ export function startScroll() {
 
   // Con el dedo, igual que con la rueda: el gesto decide la escena en cuanto se nota hacia dónde va.
   // El ajuste automático del navegador (scroll-snap) devolvía la página si el dedo no recorría media pantalla.
-  let touch: { x: number; y: number; mine: boolean | null } | null = null
+  type Pull = { from: Rest; to: Rest; base: number; y: number; goal: number; px: number; most: number }
+  let touch: { x: number; y: number; mine: boolean | null; pull?: Pull | null } | null = null
   /** Adonde llevó el último gesto: si el navegador se movió además por su cuenta, se vuelve ahí. */
   let aim: number | null = null
   const touchstart = (e: TouchEvent) => {
@@ -160,7 +204,19 @@ export function startScroll() {
   }
   const touchmove = (e: TouchEvent) => {
     if (!touch || touch.mine === false) return
-    if (touch.mine) return void (e.cancelable && e.preventDefault())
+    if (touch.mine) {
+      if (e.cancelable) e.preventDefault()
+      const { pull } = touch
+      if (!pull) return
+      const way = Math.sign(pull.goal - pull.base)
+      const view = window.innerHeight
+      pull.px = way * Math.min(Math.max(0, way * (pull.y - e.touches[0].clientY)), Math.abs(pull.goal - pull.base), view * 0.4)
+      pull.most = Math.max(pull.most, Math.abs(pull.px))
+      drag(pull.from, pull.to, pull.base, pull.px)
+      // Con un tercio de pantalla ya no hay duda: sigue sola, sin esperar a que levante el dedo.
+      if (Math.abs(pull.px) > view * 0.33) release()
+      return
+    }
     const [dx, dy] = [touch.x - e.touches[0].clientX, touch.y - e.touches[0].clientY]
     if (!dy || Math.abs(dx) > Math.abs(dy)) {
       if (Math.abs(dx) > 12) touch.mine = false
@@ -177,10 +233,24 @@ export function startScroll() {
     if (Math.abs(dy) < 10) return
     touch.mine = true
     aim = to
-    glideTo(to)
+    const base = window.scrollY
+    const [from, goal] = [rests.find((r) => base >= r.from - 2 && base <= r.to + 2), rests.find((r) => to >= r.from - 2 && to <= r.to + 2)]
+    // Si la página ya venía en movimiento, el gesto solo le cambia el destino.
+    if (glide || !from || !goal) return glideTo(to)
+    touch.pull = { from, to: goal, base, y: e.touches[0].clientY, goal: to, px: 0, most: 0 }
+  }
+  /** Al soltar, la página termina el viaje. Solo vuelve si el dedo regresó a donde empezó. */
+  const release = () => {
+    const pull = touch?.pull
+    if (!touch || !pull) return
+    const back = pull.most > 24 && Math.abs(pull.px) < 6
+    touch.pull = null
+    letGo(pull.from, back)
+    glideTo((aim = back ? pull.base : pull.goal))
   }
   const touchend = (e: TouchEvent) => {
     if (e.touches.length) return
+    release()
     touch = null
     rest()
   }

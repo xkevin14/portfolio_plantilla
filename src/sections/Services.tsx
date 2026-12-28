@@ -5,6 +5,7 @@ import { goToScene, usePlace } from '../scroll'
 import { chooseMatter, folderStyle } from '../state'
 import { Button, Slider } from './Button'
 import { Rise } from './Rise'
+import { slide } from './slide'
 import { TwoTone } from './TwoTone'
 
 const Folder = ({ s }: { s: Service }) => (
@@ -22,7 +23,7 @@ const Folder = ({ s }: { s: Service }) => (
 /** Un solo escenario fijo: cada gesto de scroll, o un clic en la pestaña, pasa a la carpeta siguiente. */
 export function Services({ flat }: { flat: boolean }) {
   const root = useRef<HTMLElement>(null)
-  const { stop } = usePlace()
+  const { stop, heading } = usePlace()
   const current = Math.min(3, Math.max(0, stop - 1))
   const s = services[current]
 
@@ -52,9 +53,9 @@ export function Services({ flat }: { flat: boolean }) {
     <section ref={root} id="servicios" className="services" data-stop="1" data-scenes="4" data-each="stop" aria-label="Áreas de práctica">
       {services.map((x, i) => <div key={x.id} id={x.id} className="mark" style={{ top: `${i * 25}%` }} />)}
       <div className="services-view" data-fade style={{ '--accent': stops[current + 1].accent } as React.CSSProperties}>
-        <AnimatePresence mode="wait">
-          <motion.h2 key={s.id} className="title" initial="hidden" animate={stop > 0 ? 'shown' : 'hidden'} exit={{ opacity: 0, y: -18, transition: { duration: 0.14 } }}>
-            <Rise lines={s.title} delay={0.08} />
+        <AnimatePresence mode="popLayout" custom={heading}>
+          <motion.h2 key={s.id} className="title" custom={heading} variants={slide('34vh', 0.16)} initial="hidden" animate={stop > 0 ? 'shown' : 'hidden'} exit="gone">
+            <Rise lines={s.title} delay={0.06} />
           </motion.h2>
         </AnimatePresence>
         <ul className="notes">
@@ -81,8 +82,8 @@ export function Services({ flat }: { flat: boolean }) {
             ))}
           </div>
           <div id="carpeta" role="tabpanel" aria-labelledby={`tab-${current}`}>
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={s.id} className="folder-body" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.25 }}>
+            <AnimatePresence mode="popLayout" initial={false} custom={heading}>
+              <motion.div key={s.id} className="folder-body" custom={heading} variants={slide('110%')} initial="hidden" animate="shown" exit="gone">
                 <Folder s={s} />
               </motion.div>
             </AnimatePresence>

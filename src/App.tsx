@@ -4,7 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import { MotionConfig } from 'motion/react'
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { film, rolling } from './film'
+import { film, noFilm, noScene } from './film'
 import { startScroll } from './scroll'
 import { reducedMotion } from './state'
 import { Header } from './sections/Header'
@@ -17,41 +17,14 @@ import { Career } from './sections/Career'
 import { Fees } from './sections/Fees'
 import { Situations } from './sections/Situations'
 import { Contact } from './sections/Contact'
+import { Onward } from './sections/Onward'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText)
 
-// Se pide apenas arranca el video, y no cuando React termina de pintar.
-const scene = rolling.then(() => import('./scene/Stage'))
+// Se pide de inmediato, y no cuando React termina de pintar.
+const scene = import('./scene/Stage')
 scene.catch(() => {})
 const Stage = lazy(() => scene)
-
-/** Segundo del video en el que él ya está quieto, con los brazos cruzados. */
-const SETTLED = 6
-const GESTURES = ['wheel', 'touchstart', 'keydown', 'pointerdown', 'scroll'] as const
-
-/**
- * Montar la escena 3D ocupa la tarjeta gráfica y congela el video: se espera a que él termine de llegar.
- * Si la persona ya quiere avanzar, o no hay video andando, se monta enseguida.
- */
-function useStageTime() {
-  const [due, setDue] = useState(() => !film?.isConnected)
-  useEffect(() => {
-    if (due || !film) return
-    const go = () => setDue(true)
-    const look = () => film!.currentTime >= SETTLED && go()
-    const late = setTimeout(go, (SETTLED + 3) * 1000)
-    film.addEventListener('timeupdate', look)
-    film.addEventListener('error', go)
-    for (const name of GESTURES) window.addEventListener(name, go, { passive: true })
-    return () => {
-      clearTimeout(late)
-      film!.removeEventListener('timeupdate', look)
-      film!.removeEventListener('error', go)
-      for (const name of GESTURES) window.removeEventListener(name, go)
-    }
-  }, [due])
-  return due
-}
 
 function supportsWebGL() {
   try {
@@ -97,9 +70,7 @@ export default function App() {
   const root = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(() => !('WebGL2RenderingContext' in window))
   const [ready, setReady] = useState(false)
-  const due = useStageTime()
-  // La prueba enciende la tarjeta gráfica y también trabaría el video: se hace justo antes de montar la escena.
-  const able = useMemo(() => !due || supportsWebGL(), [due])
+  const able = useMemo(supportsWebGL, [])
   const flat = failed || !able
   const onReady = useCallback(() => setReady(true), [])
   const onError = useCallback(() => setFailed(true), [])
@@ -107,7 +78,10 @@ export default function App() {
   // La escena ya muestra el video: se retira el de `index.html`.
   useEffect(() => {
     if (ready || flat) document.getElementById('entrada')?.classList.add('lista')
-    if (flat) film?.pause()
+    if (!flat) return
+    film?.pause()
+    noScene()
+    noFilm()
   }, [ready, flat])
 
   useEffect(() => {
@@ -177,9 +151,9 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={root} className={flat ? 'flat' : undefined} data-ready={ready} data-entering={due ? undefined : ''}>
+      <div ref={root} className={flat ? 'flat' : undefined} data-ready={ready}>
         <a className="skip" href="#casos">Saltar a los casos</a>
-        {!flat && due && (
+        {!flat && (
           <div className="stage" aria-hidden="true">
             <SceneBoundary onError={onError}>
               <Suspense fallback={null}>
@@ -200,6 +174,7 @@ export default function App() {
           <Fees />
           <Contact />
         </main>
+        <Onward last="contacto" />
       </div>
     </MotionConfig>
   )

@@ -6,6 +6,7 @@ import { goToScene, usePlace } from '../scroll'
 import { reducedMotion } from '../state'
 import { Button, Slider } from './Button'
 import { Rise } from './Rise'
+import { slide } from './slide'
 
 const STOP = 5
 /** Lo que se queda el título en grande la primera vez, en milisegundos. */
@@ -15,7 +16,7 @@ export function Projects({ flat }: { flat: boolean }) {
   const root = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const card = useRef<HTMLDivElement>(null)
-  const { stop, scene } = usePlace()
+  const { stop, scene, heading } = usePlace()
   const inside = stop === STOP
   const current = inside ? scene : stop < STOP ? 0 : 3
   const project = projects[current]
@@ -72,17 +73,18 @@ export function Projects({ flat }: { flat: boolean }) {
           </span>
         </motion.h2>
         <p id="cifra" className="figure" aria-hidden="true"><b /><span>{project.figure.label}</span></p>
-        <AnimatePresence mode="wait">
+        <AnimatePresence custom={heading}>
           {inside && presented && (
             <motion.div
               key={project.id}
               className="project-copy"
+              custom={heading}
+              variants={slide('32vh', 0.18, 0.16)}
               initial="hidden"
               animate="shown"
-              exit={{ opacity: 0, y: -14, transition: { duration: 0.16 } }}
-              variants={{ hidden: { opacity: 0 }, shown: { opacity: 1, transition: { duration: 0.25, delay: 0.12 } } }}
+              exit="gone"
             >
-              <h3><Rise lines={[project.name]} delay={0.14} /></h3>
+              <h3><Rise lines={[project.name]} delay={0.1} /></h3>
               <div ref={card} className="project-card">
                 <p>{project.line}</p>
                 <p className="project-end">{project.end}</p>

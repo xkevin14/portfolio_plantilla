@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { arrival, report, usePhase, whileCalm } from '../film'
 import { usePlace } from '../scroll'
 import { live } from '../state'
 import { Aura } from './Aura'
@@ -96,6 +97,23 @@ function Director() {
   )
 }
 
+/**
+ * Ensaya la escena mientras la tapa la espera: los primeros cuadros suben mallas, texturas y sombras a la gráfica, y la detienen.
+ * Termina cuando los cuadros salen seguidos, o al rato si el equipo no da para más.
+ */
+function Rehearsal({ onDone }: { onDone: () => void }) {
+  const f = useRef({ steady: 0, time: 0, done: false }).current
+  useFrame((_, delta) => {
+    if (f.done || !arrival.first) return
+    f.time += delta
+    f.steady = delta < 0.05 ? f.steady + 1 : 0
+    if (f.steady < 5 && f.time < 3) return
+    f.done = true
+    onDone()
+  })
+  return null
+}
+
 export default function Stage({ onReady, onLost }: { onReady: () => void; onLost: () => void }) {
   const phone = window.innerWidth < 760
   const [steps] = useState(() => levels(phone))
@@ -105,15 +123,21 @@ export default function Stage({ onReady, onLost }: { onReady: () => void; onLost
   const [awake, setAwake] = useState(false)
   const wake = useCallback(() => setAwake(true), [])
   const [settled, setSettled] = useState(false)
-  const [arrived, setArrived] = useState(false)
+  const phase = usePhase()
+  const [rehearsed, setRehearsed] = useState(false)
+  const endRehearsal = useCallback(() => {
+    setRehearsed(true)
+    report('steady')
+  }, [])
+  // Las maquetas de los casos van las últimas, o un par de escenas antes de hacer falta.
+  const [cases, setCases] = useState(false)
+  const bringCases = useCallback(() => void whileCalm().then(() => setCases(true)), [])
   const { stop } = usePlace()
   const [farthest, setFarthest] = useState(0)
   if (stop > farthest) setFarthest(stop)
   const start = useCallback(() => {
     onReady()
     setTimeout(() => setSettled(true), 1500)
-    // Lo de más abajo espera a que él termine de entrar, o llega un par de escenas antes de hacer falta.
-    setTimeout(() => setArrived(true), 6500)
   }, [onReady])
 
   // Los equipos justos también dejan el desenfoque de los cristales, que se recalcula en cada cuadro.
@@ -133,21 +157,23 @@ export default function Stage({ onReady, onLost }: { onReady: () => void; onLost
     <Canvas
       shadows="percentage"
       dpr={steps[level].dpr}
-      frameloop={awake && !covered ? 'always' : 'never'}
+      // Mientras él camina, la escena duerme ya preparada: la tarjeta gráfica es toda para el video.
+      frameloop={awake && !covered && (phase === 'open' || !rehearsed) ? 'always' : 'never'}
       onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', onLost, { once: true })}
       camera={{ fov: FOV, near: 0.1, far: 90, position: [0, 0, 9] }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       {settled && <Quality level={level} best={best} last={steps.length - 1} onChange={setLevel} onGiveUp={onLost} />}
+      {phase === 'wait' && !rehearsed && <Rehearsal onDone={endRehearsal} />}
       <Director />
       <Suspense fallback={null}>
-        <Figures />
+        <Figures onAll={bringCases} />
         <Portrait onShow={start} />
         <Hologram />
         <Aura />
         <Warmup onReady={wake} />
       </Suspense>
-      <Suspense fallback={null}>{(arrived || farthest > 1) && <Gallery />}</Suspense>
+      <Suspense fallback={null}>{(cases || farthest > 1) && <Gallery />}</Suspense>
       <Notes />
     </Canvas>
   )

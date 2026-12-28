@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { projects } from '../content'
+import { report, whileCalm } from '../film'
 import { live, reducedMotion } from '../state'
 import { spotlight } from './Aura'
 import { caseBuilders, type Model } from './cases'
@@ -31,13 +32,19 @@ export function Gallery() {
   const [models, setModels] = useState<Model[]>([])
   // De una en una, con un respiro entre medias, para no frenar el video de la entrada.
   useEffect(() => {
-    if (models.length === caseBuilders.length) return
-    const id = setTimeout(() => {
+    if (models.length === caseBuilders.length) return report('rest')
+    let alive = true
+    const id = setTimeout(async () => {
+      await whileCalm()
+      if (!alive) return
       const made = caseBuilders[models.length]()
       sleepWhenHidden(made.group)
       setModels([...models, made])
     }, 90)
-    return () => clearTimeout(id)
+    return () => {
+      alive = false
+      clearTimeout(id)
+    }
   }, [models])
   const root = useRef<THREE.Group>(null!)
   const state = useMemo(() => ({ seen: false, frame: 0, time: 0, told: [0, 0, 0, 0], box: { x: 0, y: 0, w: 1, h: 1 }, chip: { w: 0, h: 0 }, goal: null as ReturnType<typeof freeBox> }), [])
@@ -70,7 +77,7 @@ export function Gallery() {
     models.forEach((model, i) => {
       const u = journey.project - i
       const { group, size: [mw, mh, middle], turn } = model
-      // El siguiente asoma desde el fondo; el anterior se aparta para dejar pasar a la cámara.
+      // El siguiente asoma desde el fondo; el anterior sube para dejar pasar a la cámara.
       group.visible = u > -0.75 && u < 0.97
       if (!group.visible) {
         state.told[i] = 0
@@ -79,12 +86,13 @@ export function Gallery() {
       if (reducedMotion) state.told[i] = 1
       else if (i === now && u > 0.26 && near > 0.72) state.told[i] = Math.min(1, state.told[i] + dt / model.seconds)
       const scale = Math.min((box.w * unit * 0.8) / mw, (box.h * unit * 0.79) / mh)
-      const leave = ease(u, 0.66, 0.92)
-      const side = box.w < w * 0.9 ? 1 : i % 2 ? 1 : -1
+      const leave = ease(u, 0.56, 0.96)
+      // La que se va sube y la que llega entra desde abajo: el mismo sentido que el gesto.
+      const climb = reducedMotion ? 0 : (leave - (1 - ease(u, -0.42, 0.12))) * h * unit
       group.scale.setScalar(scale)
       group.position.set(
-        (box.x + box.w / 2 - w / 2) * unit + side * leave * 5,
-        (h / 2 - box.y - box.h / 2) * unit - (middle - 0.12) * scale,
+        (box.x + box.w / 2 - w / 2) * unit,
+        (h / 2 - box.y - box.h / 2) * unit - (middle - 0.12) * scale + climb,
         SCREEN.first - i * SCREEN.gap,
       )
       if (i === now) Object.assign(spotlight, { x: group.position.x, y: group.position.y + middle * scale })
@@ -98,7 +106,8 @@ export function Gallery() {
       const number = String(Math.round(THREE.MathUtils.lerp(from, to, count)))
       const b = chip.querySelector('b')!
       if (b.textContent !== number) b.textContent = number
-      chip.style.opacity = String(ease(state.told[i], model.count[0] - 0.05, model.count[0] + 0.06) * (1 - leave) * ease(near, 0.8, 0.95))
+      // El rótulo ya es del caso siguiente en cuanto cambia la escena: la cifra anterior se retira antes.
+      chip.style.opacity = live.goal.scene !== i ? '0' : String(ease(state.told[i], model.count[0] - 0.05, model.count[0] + 0.06) * (1 - leave) * ease(near, 0.8, 0.95))
       group.updateWorldMatrix(true, false)
       at.set(...model.label).applyMatrix4(group.matrixWorld).project(camera)
       const [x, y] = [((at.x + 1) / 2) * w, ((1 - at.y) / 2) * h]

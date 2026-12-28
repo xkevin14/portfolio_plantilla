@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { career, services } from '../content'
-import { CAREER_STOP, ease, gap, journey, SECOND_SET } from './path'
+import { CAREER_STOP, ease, gap, journey, SECOND_SET, travel } from './path'
 
 /** Mueve cada anotación con el punto del objeto que señala. */
 export function Notes() {
@@ -40,10 +40,10 @@ export function Notes() {
     }
     services.forEach((s, i) => {
       const near = 1 - ease(Math.abs(journey.stop - i - 1), 0.12, 0.3)
-      s.notes.forEach((note, n) => pin(`nota-${i}-${n}`, note.at, near, note.tall))
+      s.notes.forEach((note, n) => pin(`nota-${i}-${n}`, [note.at[0], note.at[1] + travel(i + 1), note.at[2]], near, note.tall))
     })
     const near = 1 - ease(Math.abs(journey.stop - CAREER_STOP), 0.12, 0.3)
-    career.forEach((c, i) => pin(`etapa-${i}`, [c.at[0], c.at[1], c.at[2] + SECOND_SET], near * ease(journey.column - i, 0.55, 0.95)))
+    career.forEach((c, i) => pin(`etapa-${i}`, [c.at[0], c.at[1] + travel(CAREER_STOP), c.at[2] + SECOND_SET], near * ease(journey.column - i, 0.55, 0.95)))
   })
   return null
 }

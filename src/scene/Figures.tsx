@@ -2,11 +2,12 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { stops, type Matter } from '../content'
+import { arrival, filmLoaded, noScene, report, whileCalm } from '../film'
 import { getChoices, live, reducedMotion, serviceOf } from '../state'
 import { dress, finishes, ownFinish, type Finish } from './finishes'
 import { cut, polygon } from './kit'
 import { loadModel, type Flight, type Model, type Pose } from './models'
-import { CAREER_STOP, ease, journey, mood, PROJECTS_STOP, SCREEN, SECOND_SET } from './path'
+import { CAREER_STOP, ease, journey, mood, PROJECTS_STOP, SCREEN, SECOND_SET, travel } from './path'
 import { tip } from './poses'
 import { sleepWhenHidden } from './sleep'
 import { writing } from './writing'
@@ -69,7 +70,7 @@ function frames() {
 }
 
 /** Objetos de cada parada: sus partes llegan sueltas, encajan, y al seguir se separan para dar paso al siguiente. */
-export function Figures() {
+export function Figures({ onAll }: { onAll: () => void }) {
   const { gl, scene, camera } = useThree()
   const [entries, setEntries] = useState<Entry[]>([])
   useEffect(() => {
@@ -79,20 +80,27 @@ export function Figures() {
         for (const m of Object.values(finishes)) for (const map of [m.map, m.normalMap, m.roughnessMap]) if (map) gl.initTexture(map)
       }, console.error)
       for (const [name, stop] of MODELS) {
+        if (stop) await filmLoaded
         const [model] = await Promise.all([loadModel(name), dressed])
+        await whileCalm()
         if (!alive) return
         const made = mount(model, stop)
         setEntries((old) => [...old, ...made])
         // Se deja ver cuando la gráfica ya tiene sus programas: dibujar antes detendría la página.
-        for (const e of made) void gl.compileAsync(e.group, camera, scene).catch(() => {}).then(() => void (e.ready = true))
+        const compiled = made.map((e) => gl.compileAsync(e.group, camera, scene).catch(() => {}).then(() => void (e.ready = true)))
+        if (stop === 0) void Promise.all(compiled).then(() => report('first'))
       }
+      onAll()
     }
-    void bring().catch(console.error)
+    void bring().catch((error) => {
+      console.error(error)
+      if (alive) noScene()
+    })
     return () => {
       alive = false
       setEntries([])
     }
-  }, [gl, scene, camera])
+  }, [gl, scene, camera, onAll])
 
   const gates = useMemo(frames, [])
   const clock = useRef({ time: 0, intro: reducedMotion ? 1 : 0 }).current
@@ -101,7 +109,9 @@ export function Figures() {
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
     if (!reducedMotion) clock.time += dt
-    if (entries[0]?.ready) clock.intro = Math.min(1, clock.intro + Math.min(delta, 0.12) / (journey.stop > 0.2 ? 0.5 : 2.2))
+    // En el ensayo se dibuja ya armada, para que la gráfica la conozca, sin gastar su llegada.
+    const rehearsing = arrival.phase === 'wait'
+    if (entries[0]?.ready && !rehearsing) clock.intro = Math.min(1, clock.intro + Math.min(delta, 0.12) / (journey.stop > 0.2 ? 0.5 : 2.2))
     gates.visible = Math.abs(journey.stop - PROJECTS_STOP) < 0.7
     const { matter, papers } = getChoices()
 
@@ -109,9 +119,10 @@ export function Figures() {
       const { stop, group, parts, tilt, matter: own } = entry
       if (entry.matter) entry.here = reducedMotion ? Number(entry.matter === matter) : THREE.MathUtils.clamp(entry.here + (entry.matter === matter ? dt : -dt) / 0.75, 0, 1)
       const near = 1 - Math.abs(journey.stop - stop)
-      const shown = Math.min((near - 0.22) / 0.78, entry.matter ? entry.here : 1, stop === 0 ? clock.intro : 1)
+      const shown = Math.min((near - 0.22) / 0.78, entry.matter ? entry.here : 1, stop === 0 && !rehearsing ? clock.intro : 1)
       group.visible = shown > 0 && entry.ready
       if (!group.visible) continue
+      group.position.y = travel(stop)
       group.rotation.y = Math.sin(clock.time * 0.5 + stop) * 0.035 + live.pointer.x * 0.05
       if (tilt !== undefined) tip(parts[3].inner, [parts[4].inner, parts[5].inner], tilt + Math.sin(clock.time * 0.9) * 0.018)
       const far = stop === 0 && clock.intro < 1 ? 4.2 : 2.6

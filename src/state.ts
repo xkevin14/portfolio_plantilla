@@ -5,6 +5,8 @@ import { services, type Matter } from './content'
 export const live = {
   /** Escena a la que va la página: parada del recorrido y número dentro de ella. */
   goal: { stop: 0, scene: 0 },
+  /** Lo que el dedo lleva arrastrado hacia la escena siguiente, como fracción de una pantalla. */
+  pull: { on: false, stop: 0, project: 0 },
   pointer: { x: 0, y: 0 },
 }
 
