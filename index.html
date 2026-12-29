@@ -57,7 +57,12 @@
         const [entrada, espera] = ['entrada', 'espera'].map((id) => document.getElementById(id))
         // Un enlace directo a otra sección no pasa por la portada.
         const elsewhere = location.hash && location.hash !== '#inicio'
-        const film = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : document.createElement('video')
+        // Windows avisa de lo mismo cuando se apagan los «Efectos de animación», que casi siempre es para que el equipo vaya más rápido:
+        // ahí se conservan el video y las animaciones, sin grandes desplazamientos. En los demás es una petición expresa y no se mueve nada.
+        const asked = matchMedia('(prefers-reduced-motion: reduce)').matches
+        const windows = /Windows/.test(navigator.userAgent)
+        if (asked) page.classList.add(windows ? 'suave' : 'quieto')
+        const film = asked && !windows ? null : document.createElement('video')
         const waits = !!film && !elsewhere
 
         /** Copias del video, de la más nítida a la más ligera. El peso, en bytes, sirve si el servidor no lo dice. */
@@ -181,8 +186,8 @@
           film.muted = film.playsInline = true
           film.preload = 'auto'
         }
-        if (elsewhere) entrada.remove()
-        else if (film) entrada.appendChild(document.createElement('div')).append(film)
+        if (film) entrada.appendChild(document.createElement('div')).append(film)
+        if (elsewhere) entrada.classList.add('lista')
         if (!waits) return espera.remove()
         page.classList.add('esperando')
         for (const name of ['wheel', 'touchmove', 'keydown']) window.addEventListener(name, hold, { capture: true, passive: false })

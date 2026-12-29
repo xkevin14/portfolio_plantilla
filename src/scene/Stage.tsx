@@ -34,7 +34,7 @@ function useCovered() {
   return covered
 }
 
-function Director() {
+export function Director() {
   const { scene, camera, size } = useThree()
   const rim = useRef<THREE.DirectionalLight>(null!)
   const key = useRef<THREE.DirectionalLight>(null!)
@@ -99,17 +99,18 @@ function Director() {
 
 /**
  * Ensaya la escena mientras la tapa la espera: los primeros cuadros suben mallas, texturas y sombras a la gráfica, y la detienen.
- * Termina cuando los cuadros salen seguidos, o al rato si el equipo no da para más.
+ * Termina cuando los cuadros salen seguidos. Si en un buen rato no lo consigue, el equipo no da para el 3D.
  */
-function Rehearsal({ onDone }: { onDone: () => void }) {
+function Rehearsal({ onDone, onGiveUp }: { onDone: () => void; onGiveUp: () => void }) {
   const f = useRef({ steady: 0, time: 0, done: false }).current
   useFrame((_, delta) => {
     if (f.done || !arrival.first) return
     f.time += delta
     f.steady = delta < 0.05 ? f.steady + 1 : 0
-    if (f.steady < 5 && f.time < 3) return
+    if (f.steady < 5 && f.time < 3.5) return
     f.done = true
-    onDone()
+    if (f.steady < 5) onGiveUp()
+    else onDone()
   })
   return null
 }
@@ -164,7 +165,7 @@ export default function Stage({ onReady, onLost }: { onReady: () => void; onLost
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       {settled && <Quality level={level} best={best} last={steps.length - 1} onChange={setLevel} onGiveUp={onLost} />}
-      {phase === 'wait' && !rehearsed && <Rehearsal onDone={endRehearsal} />}
+      {phase === 'wait' && !rehearsed && <Rehearsal onDone={endRehearsal} onGiveUp={onLost} />}
       <Director />
       <Suspense fallback={null}>
         <Figures onAll={bringCases} />

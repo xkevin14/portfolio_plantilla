@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 export const PAGE = { w: 2.745, h: 3.84, x: -0.2, fold: 0.5 }
 /** La hoja escrita. Los dos renglones resaltados son los que señalan las notas. */
-export function writing(accent: string) {
+export async function writing(accent: string) {
   const draw = (g: CanvasRenderingContext2D) => {
     const [w, h] = [1536, 2149]
     const u = w / PAGE.w
@@ -57,13 +57,12 @@ export function writing(accent: string) {
     g.fillRect(180, h - 130, 420, 3)
   }
   const c = Object.assign(document.createElement('canvas'), { width: 1536, height: 2149 })
+  // Se espera a las letras y se dibuja una sola vez: al rehacer la textura ya subida, algunas gráficas dejaban la hoja oscura o negra.
+  const letters = Promise.all(["96px Marcellus", "400 43px 'Hanken Grotesk Variable'", "600 46px 'Hanken Grotesk Variable'"].map((f) => document.fonts.load(f)))
+  await Promise.race([letters, new Promise((r) => setTimeout(r, 2500))]).catch(() => {})
   draw(c.getContext('2d')!)
   const map = new THREE.CanvasTexture(c)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 16
-  Promise.all(["96px Marcellus", "400 43px 'Hanken Grotesk Variable'", "600 46px 'Hanken Grotesk Variable'"].map((f) => document.fonts.load(f))).then(() => {
-    draw(c.getContext('2d')!)
-    map.needsUpdate = true
-  }, () => {})
   return map
 }

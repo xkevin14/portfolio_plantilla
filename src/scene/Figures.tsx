@@ -76,7 +76,7 @@ export function Figures({ onAll }: { onAll: () => void }) {
   useEffect(() => {
     let alive = true
     const bring = async () => {
-      const dressed = dress(writing(stops[2].accent)).then(() => {
+      const dressed = writing(stops[2].accent).then(dress).then(() => {
         for (const m of Object.values(finishes)) for (const map of [m.map, m.normalMap, m.roughnessMap]) if (map) gl.initTexture(map)
       }, console.error)
       for (const [name, stop] of MODELS) {

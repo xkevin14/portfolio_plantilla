@@ -6,7 +6,6 @@ import { chooseMatter, folderStyle } from '../state'
 import { Button, Slider } from './Button'
 import { Rise } from './Rise'
 import { slide } from './slide'
-import { TwoTone } from './TwoTone'
 
 const Folder = ({ s }: { s: Service }) => (
   <>
@@ -21,23 +20,11 @@ const Folder = ({ s }: { s: Service }) => (
 )
 
 /** Un solo escenario fijo: cada gesto de scroll, o un clic en la pestaña, pasa a la carpeta siguiente. */
-export function Services({ flat }: { flat: boolean }) {
+export function Services() {
   const root = useRef<HTMLElement>(null)
   const { stop, heading } = usePlace()
   const current = Math.min(3, Math.max(0, stop - 1))
   const s = services[current]
-
-  if (flat)
-    return (
-      <section id="servicios" className="flat-services" aria-label="Áreas de práctica">
-        {services.map((x, i) => (
-          <article key={x.id} id={x.id} style={{ '--bg': stops[i + 1].bg, '--accent': stops[i + 1].accent } as React.CSSProperties}>
-            <h2 className="title"><TwoTone lines={x.title} /></h2>
-            <div className="folder-body"><Folder s={x} /></div>
-          </article>
-        ))}
-      </section>
-    )
 
   const go = (i: number) => goToScene(root.current!, i)
   const keys = (e: KeyboardEvent) => {

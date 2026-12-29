@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { live } from './state'
+import { live, reducedMotion } from './state'
 
 /** Tramo de la página donde el scroll descansa: un punto en las escenas 3D, un intervalo en los textos largos. */
 type Rest = { from: number; to: number; stop: number; scene: number; el?: HTMLElement }
@@ -112,7 +112,7 @@ export function goToScene(section: HTMLElement, scene: number) {
   else glideTo(y)
 }
 
-const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const still = () => reducedMotion
 
 /** Siguiente descanso en esa dirección, o null si aún queda texto por leer en este. */
 function next(direction: number, amount: number) {

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { goOn } from '../scroll'
+import { goOn, usePlace } from '../scroll'
 
 /** Señal de que la página sigue: acompaña al pie desde la portada y se retira al llegar a la última sección. */
 export function Onward({ last }: { last: string }) {
   const [ended, setEnded] = useState(false)
+  const { stop } = usePlace()
   useEffect(() => {
     const end = document.getElementById(last)
     if (!end) return
@@ -14,7 +15,7 @@ export function Onward({ last }: { last: string }) {
   }, [last])
 
   return (
-    <button type="button" className={`onward ${ended ? '' : 'visible'}`} aria-label="Ir a la sección siguiente" onClick={goOn}>
+    <button type="button" className={`onward ${ended ? '' : 'visible'} ${stop ? '' : 'first'}`} aria-label="Ir a la sección siguiente" onClick={goOn}>
       <i />
       <svg viewBox="0 0 16 9" aria-hidden="true"><path d="M1 1l7 7 7-7" /></svg>
     </button>

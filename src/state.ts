@@ -10,7 +10,11 @@ export const live = {
   pointer: { x: 0, y: 0 },
 }
 
-export const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const page = document.documentElement.classList
+/** La persona pidió menos movimiento: todo aparece ya en su sitio. Lo decide `index.html`. */
+export const reducedMotion = page.contains('quieto')
+/** Windows con los «Efectos de animación» apagados, casi siempre para ir más rápido: hay video y animaciones, sin grandes desplazamientos. */
+export const softMotion = page.contains('suave')
 
 type Choices = { matter: Matter; situation: string; papers: string[] }
 let choices: Choices = { matter: 'vivienda', situation: '', papers: [] }

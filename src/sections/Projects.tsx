@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { projects, stops } from '../content'
+import { projects } from '../content'
 import { growFrom } from '../morph'
 import { goToScene, usePlace } from '../scroll'
 import { reducedMotion } from '../state'
@@ -12,7 +12,7 @@ const STOP = 5
 /** Lo que se queda el título en grande la primera vez, en milisegundos. */
 const PRESENT = 1150
 
-export function Projects({ flat }: { flat: boolean }) {
+export function Projects() {
   const root = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const card = useRef<HTMLDivElement>(null)
@@ -45,20 +45,6 @@ export function Projects({ flat }: { flat: boolean }) {
       </div>
     </dialog>
   )
-
-  if (flat)
-    return (
-      <section ref={root} id="casos" className="flat-projects" style={{ '--bg': stops[5].bg } as React.CSSProperties}>
-        <h2>Casos resueltos</h2>
-        {projects.map((p) => (
-          <article key={p.id}>
-            <img src={`/work/${p.id}.webp`} alt={p.alt} loading="lazy" width={1920} height={1200} />
-            <h3>{p.name}</h3>
-            <p>{p.line} {p.focus} {p.end}</p>
-          </article>
-        ))}
-      </section>
-    )
 
   return (
     <section ref={root} id="casos" className="projects" data-stop="5" data-scenes="4" aria-labelledby="casos-titulo">

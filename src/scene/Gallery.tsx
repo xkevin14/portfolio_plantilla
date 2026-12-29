@@ -3,29 +3,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { projects } from '../content'
 import { report, whileCalm } from '../film'
-import { live, reducedMotion } from '../state'
+import { live, reducedMotion, softMotion } from '../state'
 import { spotlight } from './Aura'
 import { caseBuilders, type Model } from './cases'
 import { sleepWhenHidden } from './sleep'
 import { Precompile } from './Warmup'
-import { caseAt, coverDistance, ease, journey, PROJECTS_STOP, SCREEN, SPAN } from './path'
+import { caseAt, coverDistance, ease, freeBox, journey, PROJECTS_STOP, SCREEN, SPAN } from './path'
 
 const at = new THREE.Vector3()
-
-/** Hueco libre de la pantalla, en píxeles: junto a los textos o encima de ellos. */
-function freeBox(w: number, h: number) {
-  const top = document.querySelector('.header')?.clientHeight ?? 64
-  const copy = document.querySelector<HTMLElement>('.project-copy')
-  const nav = document.querySelector<HTMLElement>('.project-nav')
-  const bottom = nav?.offsetHeight ? nav.offsetTop : h
-  if (!copy?.offsetHeight) return copy ? { x: 0, y: 0, w, h } : null
-  const beside = copy.offsetWidth < w * 0.7
-  // Con los textos debajo, la maqueta empieza donde acaba el rótulo, ya encogido.
-  const title = document.querySelector<HTMLElement>('.cases-title')
-  const roof = beside || !title ? top : title.offsetTop + title.offsetHeight * 0.6
-  const left = beside ? copy.offsetLeft + copy.offsetWidth : 0
-  return { x: left, y: roof, w: w - left - (beside ? copy.offsetLeft * 0.4 : 0), h: (beside ? bottom : copy.offsetTop) - roof }
-}
 
 /** Los cuatro casos son maquetas en vivo: se ajustan al hueco que dejan los textos y cuentan su historia al llegar. */
 export function Gallery() {
@@ -88,7 +73,7 @@ export function Gallery() {
       const scale = Math.min((box.w * unit * 0.8) / mw, (box.h * unit * 0.79) / mh)
       const leave = ease(u, 0.56, 0.96)
       // La que se va sube y la que llega entra desde abajo: el mismo sentido que el gesto.
-      const climb = reducedMotion ? 0 : (leave - (1 - ease(u, -0.42, 0.12))) * h * unit
+      const climb = reducedMotion || softMotion ? 0 : (leave - (1 - ease(u, -0.42, 0.12))) * h * unit
       group.scale.setScalar(scale)
       group.position.set(
         (box.x + box.w / 2 - w / 2) * unit,

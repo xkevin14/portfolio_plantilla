@@ -3,10 +3,12 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import { MotionConfig } from 'motion/react'
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { film, noFilm, noScene } from './film'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { needsLite, rememberLite } from './device'
+import { arrival, filmLoaded } from './film'
+import { Lite } from './lite/Lite'
 import { startScroll } from './scroll'
-import { reducedMotion } from './state'
+import { reducedMotion, softMotion } from './state'
 import { Header } from './sections/Header'
 import { Hero } from './sections/Hero'
 import { Services } from './sections/Services'
@@ -21,24 +23,13 @@ import { Onward } from './sections/Onward'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText)
 
-// Se pide de inmediato, y no cuando React termina de pintar.
-const scene = import('./scene/Stage')
-scene.catch(() => {})
-const Stage = lazy(() => scene)
-
-function supportsWebGL() {
-  try {
-    // Si solo hay dibujo por programa, sin tarjeta gráfica, el 3D iría a tirones: mejor la versión con imágenes.
-    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
-    const info = gl?.getExtension('WEBGL_debug_renderer_info')
-    const drawnBy = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
-    // Los teléfonos permiten pocos contextos a la vez: este se devuelve enseguida.
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return !!gl && !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(drawnBy)
-  } catch {
-    return false
-  }
-}
+const lite = needsLite()
+// Se pide de inmediato, y no cuando React termina de pintar. La versión ligera no baja el motor 3D.
+const scene = lite ? null : import('./scene/Stage')
+scene?.catch(() => {})
+const Stage = lazy(() => scene ?? import('./scene/Stage'))
+/** Lo que se le espera a la escena 3D una vez descargado el video, en milisegundos. */
+const PATIENCE = 8000
 
 /** Ancho del texto de una línea, que suele ser menor que el de su columna. */
 function textWidth(line: Element) {
@@ -68,28 +59,36 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
 
 export default function App() {
   const root = useRef<HTMLDivElement>(null)
-  const [failed, setFailed] = useState(() => !('WebGL2RenderingContext' in window))
+  const [light, setLight] = useState(lite)
+  /** La escena 3D sigue puesta hasta que la ligera, debajo, tiene sus dibujos. */
+  const [heavy, setHeavy] = useState(!lite)
+  const dropScene = useCallback(() => setHeavy(false), [])
   const [ready, setReady] = useState(false)
-  const able = useMemo(supportsWebGL, [])
-  const flat = failed || !able
   const onReady = useCallback(() => setReady(true), [])
-  const onError = useCallback(() => setFailed(true), [])
+  /** El 3D falló o va a tirones: sigue la versión ligera, en el mismo sitio de la página. */
+  const onError = useCallback(() => {
+    rememberLite()
+    setLight(true)
+  }, [])
 
   // La escena ya muestra el video: se retira el de `index.html`.
   useEffect(() => {
-    if (ready || flat) document.getElementById('entrada')?.classList.add('lista')
-    if (!flat) return
-    film?.pause()
-    noScene()
-    noFilm()
-  }, [ready, flat])
+    if (ready && heavy) document.getElementById('entrada')?.classList.add('lista')
+  }, [ready, heavy])
+
+  // Un equipo que tarda tanto en preparar la escena tampoco la movería bien. No se recuerda: pudo estar ocupado con otra cosa.
+  useEffect(() => {
+    if (light) return
+    let id = 0
+    void filmLoaded.then(() => {
+      id = window.setTimeout(() => arrival.phase === 'wait' && !arrival.steady && setLight(true), PATIENCE)
+    })
+    return () => clearTimeout(id)
+  }, [light])
 
   useEffect(() => {
-    document.documentElement.toggleAttribute('data-scenes', !flat)
-    if (!flat) return startScroll()
-    // Un enlace directo a una sección llega antes de que exista la página.
-    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
-  }, [flat])
+    return startScroll()
+  }, [])
 
   useGSAP(
     () => {
@@ -150,10 +149,11 @@ export default function App() {
   )
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div ref={root} className={flat ? 'flat' : undefined} data-ready={ready}>
+    <MotionConfig reducedMotion={reducedMotion || softMotion ? 'always' : 'never'}>
+      <div ref={root} data-ready={ready}>
         <a className="skip" href="#casos">Saltar a los casos</a>
-        {!flat && (
+        {light && <Lite alone={!heavy} onReady={dropScene} />}
+        {heavy && (
           <div className="stage" aria-hidden="true">
             <SceneBoundary onError={onError}>
               <Suspense fallback={null}>
@@ -164,10 +164,10 @@ export default function App() {
         )}
         <Header />
         <main>
-          <Hero flat={flat} />
-          <Services flat={flat} />
+          <Hero />
+          <Services />
           <Situations />
-          <Projects flat={flat} />
+          <Projects />
           <Prepare />
           <Career />
           <Process />

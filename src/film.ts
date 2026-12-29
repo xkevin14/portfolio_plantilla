@@ -33,6 +33,8 @@ export const arrival = {
   lost: !film,
   /** Cierto cuando el primer objeto ya se puede dibujar. */
   first: false,
+  /** Cierto cuando la escena 3D ya se mueve con fluidez, o no hace falta. */
+  steady: false,
 }
 const listeners = new Set<() => void>()
 const listen = (l: () => void) => (listeners.add(l), () => void listeners.delete(l))
@@ -52,8 +54,6 @@ export const whileCalm = () =>
     const off = listen(() => (off(), done()))
   })
 
-let skip = () => {}
-const unwanted = new Promise<void>((done) => (skip = done))
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const PARTS = { program: 0.2, first: 0.4, steady: 0.2, rest: 0.2 }
 const got = new Set<keyof typeof PARTS>()
@@ -64,17 +64,12 @@ export function report(name: keyof typeof PARTS) {
   if (got.has(name)) return
   got.add(name)
   if (name === 'first') arrival.first = true
+  if (name === 'steady') arrival.steady = true
   waiting.get(name)?.()
   opening.progress('page', [...got].reduce((sum, k) => sum + PARTS[k], 0))
 }
 /** Sin escena 3D no hay nada más que preparar. */
 export const noScene = () => (['first', 'steady', 'rest'] as const).forEach(report)
-/** Sin 3D la portada es una imagen: tampoco hay que esperar el video. */
-export function noFilm() {
-  arrival.lost = true
-  skip()
-}
-
 /** La foto final toma el lugar del video, en el mismo encuadre. */
 function giveUp() {
   if (arrival.lost || !film) return
@@ -159,7 +154,7 @@ function walk(video: HTMLVideoElement) {
 
 /** Primero se descarga y se ensaya todo; solo entonces se levanta la espera y él empieza a caminar. */
 async function open(video: HTMLVideoElement) {
-  const skipped = Promise.race([opening.skipped, unwanted]).then(() => true)
+  const skipped = opening.skipped.then(() => true)
   const ready = async () => {
     const [light] = await Promise.all([opening.loaded, part('steady')])
     if (arrival.lost) return false

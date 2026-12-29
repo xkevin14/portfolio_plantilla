@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { arrival, film } from '../film'
 import { live, reducedMotion } from '../state'
-import { ease, entrance, FOV, journey, restPose, shots } from './path'
+import { ease, entrance, FOV, journey, passed, restPose, shots } from './path'
 
 /** El video entra caminando hasta el segundo 8 y desde ahí repite el reposo. */
 const REST = 8
@@ -189,7 +189,7 @@ export function Portrait({ onShow }: { onShow: () => void }) {
     const wide = (height * PICTURE) / 720
     const x = (tall ? 0 : 0.17 * aspect) + 0.5 * w - MAN.x * wide
     // Sube con la página, a la misma distancia que el scroll.
-    const y = (tall ? -0.175 : -0.455) + 0.5 * h - MAN.feet * height + (reducedMotion ? 0 : journey.stop)
+    const y = (tall ? -0.175 : -0.455) + 0.5 * h - MAN.feet * height + passed(0)
     u.uFrame.value.set(x / w, y / h, wide / w, height / h)
     u.uFade.value = tall ? 1 : 0
   })

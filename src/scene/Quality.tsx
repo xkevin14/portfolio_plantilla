@@ -1,5 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
+import { journey } from './track'
 
 export type Level = { dpr: number; light: boolean }
 
@@ -25,14 +26,34 @@ export function firstLevel(phone: boolean) {
 
 /** Tiempo de cada medición, en segundos. */
 const WINDOW = 1
+/** Cuadros por segundo por debajo de los cuales la escena se ve a tirones. */
+const POOR = 24
+/** Lo mismo al deslizar, donde la versión ligera va mucho más suelta. */
+const ROUGH = 36
 /** Mediciones buenas seguidas para devolver un nivel. */
 const CALM = 6
 
 /** Mide la fluidez real: baja un nivel si la lentitud se mantiene y lo devuelve una vez si fue pasajera. */
 export function Quality({ level, best, last, onChange, onGiveUp }: { level: number; best: number; last: number; onChange: (level: number) => void; onGiveUp: () => void }) {
-  const f = useRef({ frames: [] as number[], time: 0, slow: 0, good: 0, level, before: null as { level: number; fps: number } | null, raised: false, done: false }).current
+  const f = useRef({ frames: [] as number[], time: 0, slow: 0, good: 0, level, before: null as { level: number; fps: number } | null, raised: false, done: false, at: 0, moving: 0, drawn: 0, poor: 0, tired: false }).current
 
   useFrame((_, delta) => {
+    // Donde más sufre un equipo es al deslizar: cada viaje se mide aparte, tirones incluidos.
+    const at = journey.stop + journey.project
+    const moves = Math.abs(at - f.at) > 1e-4
+    f.at = at
+    if (moves && delta < 1) {
+      f.moving += delta
+      f.drawn++
+    } else {
+      if (f.moving > 0.4) f.poor = f.drawn / f.moving < ROUGH ? f.poor + 1 : 0
+      f.moving = f.drawn = 0
+      // Dos viajes seguidos a tirones, y no uno: el primero carga con la preparación de los objetos. El cambio se hace en reposo.
+      if (f.poor >= 2 && !f.tired) {
+        f.tired = true
+        onGiveUp()
+      }
+    }
     if (f.level !== level) Object.assign(f, { level, frames: [], time: 0, slow: 0, good: 0 })
     // Un salto largo es una pausa (otra pestaña, una sección sin 3D), no lentitud.
     if (f.done || delta > 0.4) return
@@ -52,13 +73,18 @@ export function Quality({ level, best, last, onChange, onGiveUp }: { level: numb
     }
     f.slow = fps < 45 ? f.slow + 1 : 0
     f.good = fps > 56 ? f.good + 1 : 0
-    if (f.slow >= 3) {
+    // Si va a tirones no se tantea: baja al mínimo de una vez.
+    const poor = fps < POOR
+    if (f.slow >= (poor ? 2 : 3)) {
       if (level < last) {
         f.before = { level, fps }
-        return onChange(level + 1)
+        return onChange(poor ? last : level + 1)
       }
-      // Ni con lo mínimo se mueve: mejor la versión con imágenes, si aún está en la portada y el cambio no le quita el sitio.
-      if (fps < 15 && window.scrollY < window.innerHeight / 2) onGiveUp()
+      // Ni con lo mínimo se mueve: sigue la versión ligera, que tiene el mismo diseño y no cambia nada de sitio.
+      if (poor) {
+        f.done = true
+        onGiveUp()
+      }
     } else if (f.good >= CALM && level > best && !f.raised) {
       f.raised = true
       onChange(level - 1)
